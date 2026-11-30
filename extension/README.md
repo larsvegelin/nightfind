@@ -74,6 +74,16 @@ dat jij daar op het icoon klikt.
 - **Groter paneel** (instelling: normaal, groot of extra groot) en nooit meer naar links en rechts
   scrollen.
 
+### Nieuw in 1.51
+- **Paginawissels bewaakt.** Een klik die de pagina opnieuw laadt (bijvoorbeeld *Wijzigen* of *Verzenden* op een ASP.NET-portaal), of *Ga naar adres*: de oude pagina blijft nog even staan tot de server antwoordt. ParseLab ging daar tot nu toe gewoon door. De volgende knop werd op de oude pagina ingedrukt, een veld werd ingevuld en daarna weggegooid, en een wachtstap liep op de oude pagina af en was na het laden "op". Nu stopt ParseLab zodra de pagina weggaat, wacht tot de nieuwe pagina er helemaal staat en gaat daar verder. Start een klik een download in plaats van een nieuwe pagina, dan gaat ParseLab gewoon door.
+- **Wachtstappen werken altijd.** Komt er tijdens het wachten een nieuwe pagina, dan begint het wachten op de nieuwe pagina opnieuw.
+- **Na een klik** wacht ParseLab tot de pagina rustig is (hoogstens 4 s), zodat een deel van de pagina dat opnieuw wordt opgehaald eerst klaar is.
+- **Zoeken naar een knop of veld** gebeurt pas als de pagina helemaal geladen is, en duurt hoogstens 8 s (was 3,5 s). Valt de pagina weg terwijl ParseLab nog zoekt, dan gebeurt de stap op de nieuwe pagina. Bij *Klik op een waarde* binnen een vast vak (bijvoorbeeld de rij "Titulatuur") wacht ParseLab eerst tot dat vak er staat, en zoekt de tekst niet meer op de hele pagina.
+- **Juiste veld, ook als de tabel anders is.** Staat het id uit de opname (bijvoorbeeld `m_MC_btnWijzig`) op de pagina, dan gebruikt ParseLab dat eerst, en pas daarna de plek in de tabel ("rij 36"). Een element op die plek moet ook van dezelfde soort zijn (bijvoorbeeld een keuzerondje, geen tekstveld).
+- **Pagina niet gevonden.** Geeft *Ga naar adres* een foutpagina (bijvoorbeeld 404), dan wordt die regel overgeslagen met de reden "pagina niet gevonden (HTTP 404)".
+- **Rapport na afloop** (onder de voortgang): hoeveel regels helemaal voltooid zijn, en per niet-voltooide regel het nummer uit de link, de stap waar het vastliep, de reden en de pagina. Met *Overzicht (CSV)* (alle regels met status), *Niet-voltooide regels* (alleen die regels, met je eigen kolommen, om later opnieuw te uploaden) en *Deze opnieuw doen* (zet alleen die regels klaar als lijst). Het rapport blijft staan als je het paneel later weer opent.
+- **Taak importeren** bewaart de taak meteen. Eerder kwam na de eerste paginawissel de oude taak (met de oude instellingen) terug.
+
 ### Nieuw in 1.50
 - **Ga naar adres uit je lijst** (Handmatig → Pagina → Ga naar adres): zet je links in je Excel of CSV. Kies *uit de kolom “link”* voor een volledig adres per regel, of zet een waarde uit je lijst in een vast adres met `{{kolom}}`, bijvoorbeeld `https://mijn.dewaerdse.nl/dewaerdse/RelatieDetails.aspx?req={{relatienummer}}&s=A&origin=10002`. Een kolom vol adressen wordt vanzelf voorgesteld; met de kolomknoppen zet je `{{kolom}}` op de plek van de cursor. Bij een bestaande stap kies je hetzelfde onder *naar een adres (vast of uit je lijst)*.
 - **Vooruitblik**: in het venster zie je het adres van ronde 1 tot 3. Bij de stap staat het adres van de ronde op de rondeschuif, met *ga hierheen* om op die pagina de volgende stappen aan te wijzen.

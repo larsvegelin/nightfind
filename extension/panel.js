@@ -1067,11 +1067,26 @@
             return e;
         }
         scope = scope || doc;
-        let el = null;
-        try { el = s.selector ? qs(s.selector, scope) : null; } catch (e) {}
+        let el = opExactId(s, scope);
+        if (!el) { try { el = s.selector ? qs(s.selector, scope) : null; } catch (e) {} }
         if (!el && s.selector) { try { el = qs(s.selector, doc); } catch (e) {} }
+        if (el && !zelfdeSoort(el, s.fp)) el = null;   // bv. rij 36 is op deze pagina een ander soort veld
         if (!el && s.fp) el = findByFingerprint(s.fp, scope) || findByFingerprint(s.fp, doc);
         return el;
+    }
+    // Het id uit de opname (bv. m_MC_btnWijzig of m_MC_k1_5001). Staat precies dat id op de pagina,
+    // dan is dat het juiste element, ook als de plek in de tabel per pagina verschilt.
+    function fpId(fp) { const m = fp && typeof fp.html === 'string' ? fp.html.match(/\sid="([^"]+)"/) : null; return m ? m[1].replace(/&quot;/g, '"').replace(/&amp;/g, '&') : ''; }
+    function opExactId(s, scope) {
+        const id = fpId(s && s.fp); if (!id) return null;
+        let e = null; try { e = (scope && scope.getElementById ? scope : doc).getElementById(id) || (scope && scope.querySelector ? scope.querySelector('#' + CSS.escape(id)) : null); } catch (_) {}
+        return e && zelfdeSoort(e, s.fp) ? e : null;
+    }
+    function zelfdeSoort(el, fp) {
+        if (!el || !fp || !fp.tag) return true;
+        if (String(el.tagName).toUpperCase() !== String(fp.tag).toUpperCase()) return false;
+        if (String(el.tagName).toUpperCase() === 'INPUT' && fp.typ && String(el.type || 'text').toLowerCase() !== String(fp.typ).toLowerCase()) return false;
+        return true;
     }
     // Detecteer het scheidingsteken uit de kopregel (NL-Excel gebruikt ';', ook tab/komma).
     function detectDelim(line) {
@@ -3788,6 +3803,43 @@
     const RUN_KEY = 'wt-run';   // globaal → overleeft navigatie, ook naar een ander domein
     const sleep = ms => new Promise(r => setTimeout(r, ms));
     let LAATSTE_MELDING = '';
+    // ---- Paginawissel bewaken ----
+    // Een klik op bv. "Wijzigen" (ASP.NET-postback) of een "Ga naar adres" laadt een nieuwe pagina, maar de
+    // oude blijft nog even staan tot de server antwoordt. Zonder bewaking ging ParseLab daar gewoon door:
+    // de volgende knop werd op de oude pagina ingedrukt en een wachtstap liep op de oude pagina af en was
+    // na het laden "op". Nu stopt ParseLab zodra de pagina weggaat, en gaat op de nieuwe pagina verder.
+    let PAGINA_WEG = 0;
+    window.addEventListener('beforeunload', () => { PAGINA_WEG = Date.now(); });
+    window.addEventListener('pagehide', () => { PAGINA_WEG = PAGINA_WEG || Date.now(); });
+    window.addEventListener('pageshow', e => { if (e.persisted) PAGINA_WEG = 0; });   // terug uit de cache: zelfde pagina
+    function downloadSinds(ts) { return new Promise(res => { try { chrome.runtime.sendMessage({ type: 'pl-download-sinds', sinds: ts }, r => res(!!(r && r.ja))); } catch (e) { res(false); } }); }
+    // Wacht tot de nieuwe pagina er is: dan stopt dit script vanzelf en hervat de run daar. Komt er geen
+    // nieuwe pagina (een download, of de site breekt het af), dan na een tijd gewoon hier verder.
+    async function wachtOpNieuwePagina(maxMs) {
+        const t0 = Date.now(), sinds = PAGINA_WEG; let gemeld = false;
+        log('  ⏳ de pagina laadt opnieuw — wachten op de nieuwe pagina…');
+        while (Date.now() - t0 < (maxMs || 90000) && !stopReq) {
+            await sleep(500);
+            if (Date.now() - t0 > 1500 && Math.round((Date.now() - t0) / 500) % 4 === 0 && await downloadSinds(sinds)) { log('  ⓘ dat was een download, geen nieuwe pagina — verder'); break; }
+            if (!gemeld && Date.now() - t0 > 15000) { gemeld = true; log('  ⏳ de nieuwe pagina laat op zich wachten…'); }
+        }
+        if (!stopReq && Date.now() - t0 >= (maxMs || 90000)) log('  ⚠ na ' + Math.round((maxMs || 90000) / 1000) + ' s nog geen nieuwe pagina — verder op deze pagina');
+        PAGINA_WEG = 0;
+    }
+    // Een nieuwe pagina is pas klaar als hij helemaal geladen is en er even niets meer verandert.
+    async function wachtTotPaginaKlaar(maxMs) {
+        const t0 = Date.now();
+        while (doc.readyState !== 'complete' && Date.now() - t0 < (maxMs || 30000) && !stopReq) await sleep(150);
+        await waitForIdle(6000);
+        return Date.now() - t0;
+    }
+    // Na een klik: begint er een paginawissel, dan niets meer doen op deze pagina; anders wachten tot de
+    // pagina rustig is (bv. een deel van de pagina dat opnieuw wordt opgehaald). Na invullen alleen kort kijken.
+    async function naActie(klik) {
+        for (let t0 = Date.now(); Date.now() - t0 < (klik ? 700 : 250) && !PAGINA_WEG; ) await sleep(50);
+        if (!PAGINA_WEG && klik) await waitForIdle(4000);
+    }
+    function httpStatus() { try { const n = performance.getEntriesByType('navigation')[0]; return (n && n.responseStatus) || 0; } catch (e) { return 0; } }
     function log(m, reset) { LAATSTE_MELDING = String(m).trim(); const el = $('#flow-log'); if (reset || el.textContent === 'Nog niet gestart.') el.textContent = ''; el.appendChild(doc.createTextNode(m + '\n')); el.scrollTop = el.scrollHeight; }
     function setResult(d) { $('#flow-result').textContent = d == null ? 'Nog niets uitgelezen.' : JSON.stringify(d, null, 2); }
     function saveRun(st) { try { st.ts = Date.now(); } catch (e) {} return new Promise(res => { try { chrome.storage.local.set({ [RUN_KEY]: st }, () => res()); } catch (e) { try { localStorage.setItem(RUN_KEY, JSON.stringify(st)); } catch (_) {} res(); } }); }
@@ -4026,6 +4078,7 @@
                 if (a.mist.length) { log('  ⚠ ' + s.name + ': geen waarde voor “' + a.mist.join('”, “') + '” in deze regel'); return { ok: false }; }
                 if (!a.href) { log('  ⚠ ' + s.name + ': “' + a.adres.slice(0, 80) + '” is geen geldig adres (alleen http:// en https://)'); return { ok: false }; }
                 log('  ➜ naar ' + (navDynamisch(s) ? navToon(a.href).slice(0, 90) : kortUrl(a.href)));
+                if (RUN_ST && RUN_ST.cursor) { RUN_ST.navCheck = { rp: RUN_ST.cursor.rp, ri: RUN_ST.cursor.ri, si: RUN_ST.cursor.si }; await saveRun(RUN_ST); }
                 await gaNaar(a.href);
             }
             else if (s.mode === 'loop') {
@@ -4537,6 +4590,74 @@
         if (ids.length) kaderBericht({ type: 'pl-shot-get', ids }).then(r => { const m = (r && r.shots) || {}; box.querySelectorAll('img[data-shot]').forEach(i => { if (m[i.dataset.shot]) { i.src = m[i.dataset.shot]; i.onclick = () => { const g = $('#wt-groot'); g.innerHTML = '<img src="' + m[i.dataset.shot] + '">'; g.style.display = 'flex'; g.onclick = () => { g.style.display = 'none'; g.innerHTML = ''; }; }; } else i.remove(); }); });
     }
     let LAATSTE_RUN = null;
+    // ---- Rapport: welke regels zijn helemaal gedaan, en waar liep het vast? ----
+    // Tijdens de run per ronde kort bijgehouden (st.rapport); aan het eind een overzicht met de regels
+    // die niet voltooid zijn, bewaard zodat het er ook staat als je het paneel later weer opent.
+    function rapportRonde(st, rows, rp, ri, si, step, reden) {
+        const pass = (st.passBasis || 0) + rp * rows.length + ri + 1;
+        st.rapport = (st.rapport || []).filter(x => x.pass !== pass);
+        const e = { pass, ok: !step };
+        if (step) {
+            e.stap = si + 1; e.naam = String(step.name || step.type || '').slice(0, 60);
+            e.reden = String(reden || '').replace(/^[\s⚠✗■↷⏭]+/, '').trim().slice(0, 200);
+            e.titel = String(doc.title || '').trim().slice(0, 80); e.pagina = navToon(location.href).slice(0, 120);
+        }
+        st.rapport.push(e);
+    }
+    function schoneRij(r) { const o = {}; Object.keys(r || {}).forEach(k => { if (k[0] !== '_' && typeof r[k] !== 'object') o[k] = r[k]; }); return o; }
+    function maakRapport(st, rows, total) {
+        const perRegel = rows[0] !== null && !(rows[0] && rows[0]._groep) && (st.repeat || 1) === 1;
+        const regels = [];
+        for (let k = 0; k < total; k++) {
+            const ri = k % rows.length, pass = (st.passBasis || 0) + k + 1, rij = rows[ri];
+            const e = (st.rapport || []).find(x => x.pass === pass);
+            regels.push({ pass, status: e ? (e.ok ? 'voltooid' : 'niet voltooid') : 'niet gedaan', stap: e && !e.ok ? e.stap : '', naam: e && !e.ok ? e.naam : '', reden: e && !e.ok ? e.reden : (e ? '' : 'de run stopte voor deze regel'),
+                titel: e && !e.ok ? e.titel : '', pagina: e && !e.ok ? e.pagina : '', waarden: rij ? schoneRij(rij) : {}, groep: rij && rij._groep ? rij._groep.map(schoneRij) : null });
+        }
+        const nav = (st.steps || []).find(x => x.type === 'nav' && x.urlKol);
+        return { host: location.hostname, einde: Date.now(), soort: perRegel ? 'regel' : 'ronde', kenmerkKol: nav ? nav.urlKol : '', regels };
+    }
+    // Waaraan herken je de regel? De adreskolom van de flow (bv. "Linkje", dan het nummer uit de link),
+    // anders een kolom met nummer/id in de naam, anders de eerste gevulde waarde.
+    function kenmerk(x, kol) {
+        const w = x.waarden || {}, gevuld = c => c != null && String(w[c] == null ? '' : w[c]).trim() !== '';
+        const k = [kol].concat(Object.keys(w).filter(c => /nummer|^nr|nr$|\bid\b|relatie|klant|polis/i.test(c) && !/mail|adres$/i.test(c)), Object.keys(w).filter(c => /^https?:\/\//i.test(String(w[c] || '').trim())), Object.keys(w)).find(gevuld);
+        const v = k ? String(w[k]).trim() : '';
+        if (!/^https?:\/\//i.test(v)) return v;
+        const m = v.match(/[?&]([^=&#]+)=(\d{3,})/);
+        return m ? m[1] + '=' + m[2] : '…' + navToon(v).slice(-38);
+    }
+    function stempel() { const d = new Date(); return d.getFullYear() + pad2(d.getMonth() + 1) + pad2(d.getDate()) + '-' + pad2(d.getHours()) + pad2(d.getMinutes()); }
+    function toonRapport(R) {
+        const box = $('#flow-rapport'); if (!box) return;
+        if (!R || !R.regels || !R.regels.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
+        const nv = R.regels.filter(x => x.status !== 'voltooid'), ok = R.regels.length - nv.length;
+        const Wat = R.soort === 'regel' ? 'Regel' : 'Ronde', meer = R.soort === 'regel' ? 'regels' : 'rondes';
+        box.style.display = '';
+        box.innerHTML = '<div class="rap-kop">' + IC(nv.length ? 'alert' : 'check', 'ico-sm') + '<span><b>Rapport</b> · ' + esc(fmtTime(R.einde)) + ' · ' + ok + ' van ' + R.regels.length + ' ' + (R.regels.length === 1 ? R.soort : meer) + ' voltooid' +
+                (nv.length ? ' · <b class="rap-fout">' + nv.length + ' niet voltooid</b>' : '') + '</span></div>' +
+            (nv.length ? '<div class="rap-scroll"><table class="rap-tab"><tr><th>' + Wat + '</th><th>Waarde</th><th>Waar</th><th>Reden</th></tr>' +
+                nv.slice(0, 300).map(x => '<tr><td>' + x.pass + '</td><td title="' + escA(Object.values(x.waarden || {}).join(' · ')) + '">' + esc(kenmerk(x, R.kenmerkKol).slice(0, 40)) + '</td><td>' + (x.status === 'niet gedaan' ? 'niet aan toegekomen' : 'stap ' + x.stap + ' “' + esc(String(x.naam || '').slice(0, 28)) + '”') + '</td><td>' + esc(x.reden || '') + (x.titel ? '<br><small>op “' + esc(x.titel) + '”</small>' : '') + '</td></tr>').join('') +
+                '</table></div>' + (nv.length > 300 ? '<div class="hint">… en nog ' + (nv.length - 300) + '; zie het overzicht.</div>' : '') : '<div class="hint">Alle ' + meer + ' zijn helemaal gedaan.</div>') +
+            '<div class="wt-row rap-knoppen"><button class="mini" data-rap="alles" title="Alle ' + meer + ' met status, stap en reden">' + IC('download', 'ico-sm') + ' Overzicht (CSV)</button>' +
+            (nv.length ? '<button class="mini" data-rap="nv" title="Alleen de niet-voltooide ' + meer + ', met je eigen kolommen: zo kun je ze later opnieuw uploaden">' + IC('download', 'ico-sm') + ' Niet-voltooide ' + meer + '</button><button class="mini" data-rap="opnieuw" title="Je lijst wordt: alleen deze ' + meer + '">' + IC('repeat', 'ico-sm') + ' Deze opnieuw doen</button>' : '') +
+            '<button class="mini" data-rap="weg">' + IC('x', 'ico-sm') + ' Sluiten</button></div>';
+        const lijstVan = rs => rs.reduce((a, x) => a.concat(x.groep || [x.waarden]), []);
+        box.querySelectorAll('[data-rap]').forEach(b => b.onclick = () => {
+            const w = b.dataset.rap;
+            if (w === 'alles') download(toCSV(R.regels.map(x => Object.assign({ [Wat]: x.pass, Status: x.status, 'Vastgelopen bij': x.stap ? 'stap ' + x.stap + ' ' + (x.naam || '') : '', Reden: x.reden || '', Pagina: x.titel || '' }, x.waarden))), 'parselab-rapport-' + stempel() + '.csv');
+            else if (w === 'nv') download(toCSV(lijstVan(nv)), 'parselab-niet-voltooid-' + stempel() + '.csv');
+            else if (w === 'opnieuw') askInline({ title: 'Alleen deze ' + nv.length + ' ' + meer + ' opnieuw?', html: '<div>Je lijst in ParseLab wordt: alleen de ' + nv.length + ' niet-voltooide ' + meer + '. Je eigen bestand blijft zoals het is. Kijk eerst bij de reden of er iets aan de flow moet veranderen.</div>',
+                buttons: [{ label: 'Ja, lijst klaarzetten', primary: true, fn: () => {
+                    flowRows = lijstVan(nv).map(r => Object.assign({}, r)); saveRows();
+                    if ($('#flow-bereik')) { $('#flow-bereik').value = 'alles'; try { bewaarBereik(); } catch (e) {} }
+                    showCsvInfo('✔ Je lijst bestaat nu uit de ' + flowRows.length + ' niet-voltooide regels. Klik Start.'); renderSteps(); try { setStartLabel(); } catch (e) {}
+                    log('✔ Lijst klaargezet: ' + flowRows.length + ' niet-voltooide regels. Klik Start om ze opnieuw te doen.', true);
+                } }, { label: t('cancel') }] });
+            else { try { chrome.storage.local.remove('pl-rapport'); } catch (e) {} toonRapport(null); }
+        });
+    }
+    function bewaarRapport(R) { try { chrome.storage.local.set({ 'pl-rapport': R }); } catch (e) {} }
     function bewaarRunlog(st, status) {
         LAATSTE_RUN = { runId: st.runId, host: st.host, start: st.startedAt, einde: Date.now(), status, steps: st.log || [] };
         try { chrome.storage.local.get('pl-runs', r => { const l = (r && r['pl-runs']) || []; l.unshift(LAATSTE_RUN); chrome.storage.local.set({ 'pl-runs': l.slice(0, 10) }); }); } catch (e) {}
@@ -4664,7 +4785,8 @@
     async function runFromState(st) {
         if (RUNNING) return;
         st.runId = st.runId || 'run_' + Date.now().toString(36); st.log = st.log || [];
-        if (OPNAME) opnameStop(true); RUNNING = true; stopReq = false; pauseReq = false;
+        if (OPNAME) opnameStop(true); RUNNING = true; stopReq = false; pauseReq = false; PAGINA_WEG = 0;
+        toonRapport(null);
         renderCoach();
         const runBtn = $('#flow-run'); runBtn.innerHTML = IC('play') + ' ' + esc(t('busy')); runBtn.disabled = true; $('#flow-stop').disabled = false; if ($('#flow-pause')) $('#flow-pause').disabled = false;
         $('#flow-log').scrollIntoView({ block: 'nearest' });
@@ -4679,10 +4801,55 @@
         // ZIP kan al tijdens de run: alles wat tot nu toe is opgeslagen.
         if (st.steps.some(x => x.type === 'print' || x.type === 'shot')) { ZIP_RUN = st.runId; try { chrome.storage.local.set({ 'pl-zip-run': ZIP_RUN }); } catch (e) {} zipKnop(); }
         st.overgeslagen = st.overgeslagen || [];
+        st.rapport = st.rapport || [];
+        // Vastgelopen: de rest van deze ronde NIET doen. Terug naar stap 1 en door met de volgende ronde.
+        async function vastgelopen(rp, ri, si, step, logE) {
+            const pass = (st.passBasis || 0) + rp * rows.length + ri + 1, rij = rows[ri];
+            const wrd = rij ? String(rij._groep || Object.keys(rij).filter(k => k[0] !== '_').map(k => rij[k]).find(v => v != null && typeof v !== 'object' && String(v).trim() !== '') || '').trim() : '';
+            const wat = 'stap ' + (si + 1) + ' “' + (step.name || step.type) + '”';
+            st.overgeslagen.push({ ronde: pass, waarde: wrd, stap: si + 1, naam: step.name || step.type });
+            rapportRonde(st, rows, rp, ri, si, step, logE.err || LAATSTE_MELDING);
+            log('  ⏭ Ronde ' + pass + (wrd ? ' (' + wrd + ')' : '') + ' overgeslagen: vastgelopen bij ' + wat + '. De rest van deze ronde is niet gedaan.');
+            if (groupCol && rij && rij[groupCol] != null && st.out[groupCol] == null) st.out[groupCol] = rij[groupCol];
+            const o = Object.assign({}, st.out, { Fout: 'overgeslagen bij ' + wat }); o._pass = pass; st.results.push(o);
+            if (st.wachtrij) await wqMeld(st, rij, 'fout', Object.assign({}, st.out), 'vastgelopen bij ' + wat);
+            logE.ms = Date.now() - logE.start; logE.regel = ri + 1; st.log.push(logE); if (st.log.length > 400) st.log.shift(); renderRunlog(st.log);
+            st.out = {}; st.lus = null; LUS_ITEM = null; LUS_ACTIEF = false;
+            st.cursor = { rp, ri: ri + 1, si: 0 }; await saveRun(st); renderProgress(st);
+            // Vastgelopen: meteen een tussenstand-ZIP, voor het geval de rest ook misgaat (hoogstens elke 3 minuten).
+            if (st.steps.some(x => x.type === 'print' || x.type === 'shot') && Date.now() - (st.laatsteTussenZip || 0) > 180000) {
+                st.laatsteTussenZip = Date.now(); await saveRun(st);
+                try { const mapNu = currentFolder; currentFolder = baseFolder; const n = await downloadZip({ auto: true, soort: 'tussenstand' }); currentFolder = mapNu; if (n) log('  ⬇ Tussenstand-ZIP gedownload (' + n + ' bestanden tot nu toe).'); } catch (e) {}
+            }
+            if (pass < (st.passBasis || 0) + total && !st.startUrl && !begintMetAdres(st)) {
+                const s0 = st.steps.find(x => x.pageUrl && x.type !== 'nav');
+                if (s0 && kortUrl(s0.pageUrl) !== kortUrl()) {
+                    log('  ↩ Terug naar stap 1: ' + kortUrl(s0.pageUrl));
+                    let u = null; try { u = new URL(s0.pageUrl); } catch (e) {}
+                    if (u && u.origin + u.pathname + u.search === location.origin + location.pathname + location.search) location.hash = u.hash; else location.href = s0.pageUrl;
+                    await sleep(1500); await waitForIdle(10000);
+                } else log('  ↩ Terug naar stap 1');
+            }
+        }
 
         while (st.running && !stopReq && !pauseReq) {
+            // De pagina laadt opnieuw (klik, postback, Ga naar adres): niets meer op de oude pagina doen.
+            if (PAGINA_WEG) { await saveRun(st); await wachtOpNieuwePagina(); continue; }
             let { rp, ri, si } = st.cursor;
             if (rp >= repeat) break;
+            // Net aangekomen na "Ga naar adres": bestaat de pagina wel (bv. 404)?
+            if (st.navCheck) {
+                const nc = st.navCheck; st.navCheck = null;
+                const code = nc.rp === rp && nc.ri === ri && nc.si === si ? httpStatus() : 0;
+                if (code >= 400) {
+                    const ns = st.steps[si - 1] || {};
+                    log('  ⚠ ' + (ns.name || 'Ga naar adres') + ': pagina niet gevonden (HTTP ' + code + ') — ' + navToon(location.href).slice(0, 90));
+                    st.errRows[rp * rows.length + ri] = true;
+                    const le = { i: si - 1, label: ns.name || 'Ga naar adres', actie: 'nav', url: kortUrl(), start: Date.now(), status: 'failed', err: 'pagina niet gevonden (HTTP ' + code + ')' };
+                    if ((($('#flow-onerror') && $('#flow-onerror').value) || 'skip') === 'stop') { log('  ■ Gestopt: pagina niet gevonden.'); rapportRonde(st, rows, rp, ri, si - 1, ns, le.err); st.log.push(le); st.running = false; await saveRun(st); break; }
+                    await vastgelopen(rp, ri, si - 1, ns, le); continue;
+                }
+            }
             // Downloadmap per rij: basismap + submap op de unieke kolomwaarde (bv. relatienummer).
             const curRow = rows[ri];
             const gbron = groupCol ? (curRow && curRow[groupCol] != null ? curRow[groupCol] : (st.out && st.out[groupCol])) : null;
@@ -4692,6 +4859,7 @@
             if (si >= st.steps.length) {
                 if (groupCol && curRow && curRow[groupCol] != null && st.out[groupCol] == null) st.out[groupCol] = curRow[groupCol];
                 if (st.wachtrij) await wqMeld(st, curRow, 'klaar', Object.assign({}, st.out));
+                rapportRonde(st, rows, rp, ri, -1, null, '');
                 if (Object.keys(st.out).length) { const o = st.out; o._pass = (st.passBasis || 0) + rp * rows.length + ri + 1; st.results.push(o); }
                 st.out = {}; st.cursor = { rp, ri: ri + 1, si: 0 }; await saveRun(st);
                 renderProgress(st);
@@ -4730,15 +4898,29 @@
             }
             // cursor NAAR de volgende stap en persist VÓÓR uitvoeren: een klik die de
             // pagina laadt hervat na herladen automatisch bij de volgende stap.
-            st.cursor = { rp, ri, si: si + 1 };
+            // Behalve bij een wachtstap: komt er tijdens het wachten een nieuwe pagina, dan begint het
+            // wachten daar opnieuw (anders was het wachten "op" en ging de volgende stap meteen door).
+            const sl = rp + '_' + ri + '_' + si;
+            let houdVast = false;
+            if (step.type === 'wait') {
+                st.wachtOpnieuw = st.wachtBezig === sl ? (st.wachtOpnieuw || 0) + 1 : 0;
+                if (st.wachtOpnieuw) log('  ↻ nieuwe pagina tijdens het wachten — het wachten begint hier opnieuw');
+                houdVast = st.wachtOpnieuw < 3; st.wachtBezig = sl;
+            }
+            // Zolang ParseLab nog naar het element zoekt, blijft de cursor op deze stap: valt de pagina in die
+            // tijd weg (bv. een postback die later start), dan gebeurt de stap op de nieuwe pagina alsnog.
+            const binnenSel = step.type === 'click' && step.match && !step.frame && step.groep && step.groep.binnen ? step.groep.binnen : '';
+            const zoekt = !houdVast && (stapMetElement(step) || !!binnenSel);
+            st.cursor = { rp, ri, si: houdVast || zoekt ? si : si + 1 };
             await saveRun(st);
             // "Alleen als dit er is": stap overslaan als het aangewezen element ontbreekt.
-            if (step.onlyIf && !(await bestaat(step.onlyIf))) { log('  ↷ ' + (step.name || step.type) + ': overgeslagen (“' + (step.onlyIf.name || '…') + '” is er niet)'); renderRunStatus(st.cursor); continue; }
+            if (step.onlyIf && !(await bestaat(step.onlyIf))) { if (houdVast) st.wachtBezig = null; st.cursor = { rp, ri, si: si + 1 }; await saveRun(st); log('  ↷ ' + (step.name || step.type) + ': overgeslagen (“' + (step.onlyIf.name || '…') + '” is er niet)'); renderRunStatus(st.cursor); continue; }
             // Logboek: elke stap een regel, met (bij acties op de pagina) een schermafbeelding met het element gemarkeerd.
             const logE = { i: si, label: step.name || step.type, actie: step.type, url: kortUrl(), start: Date.now(), status: 'ok' };
             st.log = st.log || [];
             if (stapMetElement(step)) {
-                let el = await vindStapElement(step, 3500);
+                if (doc.readyState !== 'complete') await wachtTotPaginaKlaar();
+                let el = await vindStapElement(step, 8000);
                 if (!el && AI_VOLG) {
                     const h = await herstel(step);
                     if (h && h.info) logE.healing = h.info;
@@ -4746,13 +4928,24 @@
                 }
                 if (st.logShots) logE.shot = await maakShot(st, si, el, (si + 1) + ' · ' + logE.label);
             } else if (st.logShots && (step.frame || /^(print|scrape|nav)$/.test(step.type))) logE.shot = await maakShot(st, si, null, (si + 1) + ' · ' + logE.label);
+            // Klik op een waarde binnen een vast vak (bv. de rij "Titulatuur"): eerst wachten tot dat vak er staat,
+            // anders zocht ParseLab de tekst op de hele (nog ladende) pagina.
+            if (binnenSel) {
+                if (doc.readyState !== 'complete') await wachtTotPaginaKlaar();
+                const vak = () => { try { return qs(binnenSel); } catch (e) { return null; } };
+                for (const t0 = Date.now(); !vak() && Date.now() - t0 < 8000 && !PAGINA_WEG && !stopReq; ) await sleep(250);
+            }
+            if (zoekt) {
+                if (PAGINA_WEG) { await wachtOpNieuwePagina(); continue; }   // de stap gebeurt op de nieuwe pagina
+                st.cursor = { rp, ri, si: si + 1 }; await saveRun(st);       // nu pas: de klik kan zelf een nieuwe pagina laden
+            }
             const times = Math.max(1, +step.rep || 1);
             const retries = Math.max(0, +$('#flow-retries').value || 0);
             const onErr = $('#flow-onerror') ? $('#flow-onerror').value : 'skip';
-            let ctrl = null, naarUrl = false, rondeWeg = false;
+            let ctrl = null, naarUrl = false, rondeWeg = false, naLaden = false;
             for (let k = 0; k < times && !stopReq; k++) {
                 let attempt = 0, ok = false;
-                while (attempt <= retries && !ok && !stopReq) {
+                while (attempt <= retries && !ok && !stopReq && !PAGINA_WEG) {
                     try {
                         const r = await performStep(step, rows[ri], rondeCtx(st, (st.passBasis || 0) + rp * rows.length + ri + 1));
                         if (r && r.key != null) { st.out[r.key] = r.val; if (step.type === 'scrape') logE.extracted = { [r.key]: Array.isArray(r.val) ? r.val.length + ' items' : String(r.val == null ? '' : r.val).slice(0, 80) }; }
@@ -4765,6 +4958,8 @@
                     if (!ok && attempt < retries) { log('     ↻ opnieuw (' + (attempt + 1) + '/' + retries + ')'); await sleep(600); }
                     attempt++;
                 }
+                // Mislukt terwijl de pagina opnieuw laadt? Dan deze stap op de nieuwe pagina nog eens doen.
+                if (!ok && PAGINA_WEG && !stopReq) { log('  ↻ de pagina laadde opnieuw — “' + (step.name || step.type) + '” gebeurt op de nieuwe pagina'); st.cursor = { rp, ri, si }; await saveRun(st); naLaden = true; break; }
                 // Werkt de match niet? Eén keer terug naar het adres waar dit stuk flow begint en opnieuw.
                 if (!ok && step.pageUrl && step.kind !== 'extern' && !(step.type === 'nav' && step.mode === 'url') && !stopReq && $('#flow-urlherstel') && $('#flow-urlherstel').checked) {
                     st.hersteld = st.hersteld || {}; const sl = rp + '_' + ri + '_' + si;
@@ -4783,38 +4978,16 @@
                     }
                 }
                 if (!ok) { logE.status = 'failed'; logE.err = LAATSTE_MELDING; if (st.logShots) logE.shotFout = await maakShot(st, si + '_fout', null, 'Fout bij stap ' + (si + 1)); }
-                if (!ok) { st.errRows[rp * rows.length + ri] = true; if (onErr === 'stop') { log('  ■ Gestopt door fout in “' + (step.name || step.type) + '”.'); ctrl = { stop: true }; } else rondeWeg = true; break; }
+                if (!ok) { st.errRows[rp * rows.length + ri] = true; if (onErr === 'stop') { log('  ■ Gestopt door fout in “' + (step.name || step.type) + '”.'); rapportRonde(st, rows, rp, ri, si, step, logE.err); ctrl = { stop: true }; } else rondeWeg = true; break; }
             }
             if (naarUrl) { renderRunlog(st.log); continue; }
+            if (naLaden) { await wachtOpNieuwePagina(); continue; }
+            // Na een klik of invullen: begint er een paginawissel, dan stopt de lus bovenaan; anders even rustig laten worden.
+            if (!rondeWeg && !stopReq && /^(click|select|setval|type|key|fill)$/.test(step.type)) await naActie(step.type === 'click');
+            // Wachten klaar — maar alleen als de pagina intussen niet is gaan laden; anders begint het opnieuw op de nieuwe pagina.
+            if (houdVast && !rondeWeg && !PAGINA_WEG) { st.wachtBezig = null; st.cursor = { rp, ri, si: si + 1 }; }
             // Vastgelopen: de rest van deze ronde NIET doen. Terug naar stap 1 en door met de volgende ronde.
-            if (rondeWeg) {
-                const pass = (st.passBasis || 0) + rp * rows.length + ri + 1, rij = rows[ri];
-                const wrd = rij ? String(rij._groep || Object.keys(rij).filter(k => k[0] !== '_').map(k => rij[k]).find(v => v != null && typeof v !== 'object' && String(v).trim() !== '') || '').trim() : '';
-                const wat = 'stap ' + (si + 1) + ' “' + (step.name || step.type) + '”';
-                st.overgeslagen.push({ ronde: pass, waarde: wrd, stap: si + 1, naam: step.name || step.type });
-                log('  ⏭ Ronde ' + pass + (wrd ? ' (' + wrd + ')' : '') + ' overgeslagen: vastgelopen bij ' + wat + '. De rest van deze ronde is niet gedaan.');
-                if (groupCol && rij && rij[groupCol] != null && st.out[groupCol] == null) st.out[groupCol] = rij[groupCol];
-                const o = Object.assign({}, st.out, { Fout: 'overgeslagen bij ' + wat }); o._pass = pass; st.results.push(o);
-                if (st.wachtrij) await wqMeld(st, rij, 'fout', Object.assign({}, st.out), 'vastgelopen bij ' + wat);
-                logE.ms = Date.now() - logE.start; logE.regel = ri + 1; st.log.push(logE); if (st.log.length > 400) st.log.shift(); renderRunlog(st.log);
-                st.out = {}; st.lus = null; LUS_ITEM = null; LUS_ACTIEF = false;
-                st.cursor = { rp, ri: ri + 1, si: 0 }; await saveRun(st); renderProgress(st);
-                // Vastgelopen: meteen een tussenstand-ZIP, voor het geval de rest ook misgaat (hoogstens elke 3 minuten).
-                if (st.steps.some(x => x.type === 'print' || x.type === 'shot') && Date.now() - (st.laatsteTussenZip || 0) > 180000) {
-                    st.laatsteTussenZip = Date.now(); await saveRun(st);
-                    try { const mapNu = currentFolder; currentFolder = baseFolder; const n = await downloadZip({ auto: true, soort: 'tussenstand' }); currentFolder = mapNu; if (n) log('  ⬇ Tussenstand-ZIP gedownload (' + n + ' bestanden tot nu toe).'); } catch (e) {}
-                }
-                if (pass < (st.passBasis || 0) + total && !st.startUrl && !begintMetAdres(st)) {
-                    const s0 = st.steps.find(x => x.pageUrl && x.type !== 'nav');
-                    if (s0 && kortUrl(s0.pageUrl) !== kortUrl()) {
-                        log('  ↩ Terug naar stap 1: ' + kortUrl(s0.pageUrl));
-                        let u = null; try { u = new URL(s0.pageUrl); } catch (e) {}
-                        if (u && u.origin + u.pathname + u.search === location.origin + location.pathname + location.search) location.hash = u.hash; else location.href = s0.pageUrl;
-                        await sleep(1500); await waitForIdle(10000);
-                    } else log('  ↩ Terug naar stap 1');
-                }
-                continue;
-            }
+            if (rondeWeg) { await vastgelopen(rp, ri, si, step, logE); continue; }
             logE.ms = Date.now() - logE.start; logE.regel = ri + 1; st.log.push(logE); if (st.log.length > 400) st.log.shift();
             renderRunlog(st.log); await saveRun(st);
             if (ctrl && ctrl.stop) { st.running = false; await saveRun(st); break; }
@@ -4839,17 +5012,21 @@
         setResult(st.results.length === 1 ? st.results[0] : st.results);
         const doneN = Math.min(total, st.cursor.rp * rows.length + st.cursor.ri + (st.cursor.si >= st.steps.length ? 1 : 0));
         const errN = Object.keys(st.errRows || {}).length;
+        // Rapport: welke regels zijn niet helemaal gedaan? Blijft staan, ook na sluiten van het paneel.
+        const RAP = maakRapport(st, rows, total); toonRapport(RAP); bewaarRapport(RAP);
+        const nietVoltooid = RAP.regels.filter(x => x.status !== 'voltooid');
         const hasRows = st.rows.length && st.rows[0] !== null && !st.rows[0]._groep;
         const unit = hasRows ? (doneN === 1 ? 'regel' : 'regels') : (doneN === 1 ? 'ronde' : 'rondes');
         const ov = st.overgeslagen || [];
         const ovTekst = ov.length ? ov.length + ' overgeslagen: ' + ov.map(x => 'ronde ' + x.ronde + (x.waarde ? ' (' + x.waarde + ')' : '') + ' bij stap ' + x.stap + ' “' + x.naam + '”').join('; ') : '';
-        if (stopReq) { renderProgress(null); log('■ Gestopt — ' + doneN + ' ' + unit + ' gedaan, ' + errN + ' om na te kijken.'); if (ovTekst) log('⏭ ' + ovTekst); }
+        if (stopReq) { renderProgress(null); log('■ Gestopt — ' + doneN + ' ' + unit + ' gedaan, ' + errN + ' om na te kijken.'); if (ovTekst) log('⏭ ' + ovTekst); if (nietVoltooid.length) log('⚠ ' + nietVoltooid.length + ' niet (helemaal) gedaan — zie het rapport hieronder.'); }
         else {
             const box = $('#flow-progress');
             box.style.display = 'block';
             box.innerHTML = '<div class="prog-txt"><b>' + total + ' ' + unit + ' gedaan</b>, ' + errN + ' om na te kijken' + (errN ? ' — zie hieronder welke regels' : ' ✓') + '</div><div class="prog-bar"><span style="width:100%"></span></div>' + (ov.length ? '<div class="hint">' + esc(ovTekst) + '</div>' : '');
             $all('.ststat').forEach(el => { el.textContent = '✓'; el.className = 'ststat done'; });
             log('✓ ' + total + ' ' + unit + ' gedaan, ' + errN + ' om na te kijken.' + (errN ? ' Regels: ' + Object.keys(st.errRows).map(k => (st.passBasis || 0) + (+k % rows.length) + 1).join(', ') + '.' : '') + (results.length ? ' Klik “' + t('dl_result') + '” voor je Excel-bestand.' : ''));
+            if (nietVoltooid.length) log('⚠ ' + nietVoltooid.length + ' niet helemaal voltooid: ' + nietVoltooid.slice(0, 30).map(x => x.pass).join(', ') + (nietVoltooid.length > 30 ? ' …' : '') + '. Zie het rapport hieronder (stap en reden per regel).');
             if (ovTekst) log('⏭ ' + ovTekst);
         }
         // In porties werken: na deze batch staat de volgende klaar (vanaf de eerste regel die nog niet is gedaan).
@@ -5320,9 +5497,16 @@
     // Taakbestand (import/export, onder Gevorderd) — alleen stappen en instellingen.
     $('#flow-export').onclick = () => download(serialise(), 'parselab-taak.json');
     $('#flow-import').onchange = e => {
-        const f = e.target.files && e.target.files[0]; if (!f) return;
+        const inp = e.target, f = inp && inp.files && inp.files[0]; if (!f) return;
         const rd = new FileReader();
-        rd.onload = () => { try { applyState(JSON.parse(rd.result)); log('↥ Taak geïmporteerd.', true); } catch (err) { log('⚠ Ongeldig taakbestand: ' + err.message, true); } };
+        rd.onload = () => {
+            try {
+                const d = JSON.parse(String(rd.result).replace(/^\uFEFF/, ''));
+                if (!d || !Array.isArray(d.steps)) throw new Error('er staan geen stappen in (verwacht: "steps": [ … ])');
+                applyState(d); persistNow();   // meteen bewaren: anders kwam na een paginawissel de oude taak terug
+                log('↥ Taak geïmporteerd: ' + d.steps.length + ' stappen.', true); try { inp.value = ''; } catch (_) {}
+            } catch (err) { log('⚠ Ongeldig taakbestand: ' + err.message, true); }
+        };
         rd.readAsText(f);
     };
 
@@ -5450,12 +5634,16 @@
                 log('⏸ Gepauzeerde ronde — klik ▶ ' + t('resume') + ' om verder te gaan.', true);
             } else {
                 log('↩ Ronde gaat automatisch verder na de paginawissel…', true);
+                // Eerst de nieuwe pagina helemaal laten laden; anders werd er al geklikt terwijl hij nog opbouwde.
+                const klaar = await wachtTotPaginaKlaar(30000);
+                if (klaar > 1500) log('  📄 nieuwe pagina klaar na ' + (klaar / 1000).toFixed(1) + ' s');
                 if (await getSetting('pl-cookies', true)) { if (dismissCookies()) await sleep(300); }
                 runFromState(run);
             }
             return;
         }
         flowRows = await loadRows();
+        try { chrome.storage.local.get('pl-rapport', r => { const R = r && r['pl-rapport']; if (R && R.host === location.hostname && Date.now() - (R.einde || 0) < 7 * 864e5) toonRapport(R); }); } catch (e) {}
         const done = d => { if (applyState(d)) log('↩ Vorige taak hersteld (' + (d.steps || []).length + ' stappen).', true); showCsvInfo(); };
         try { chrome.storage.local.get(AUTO_KEY, r => done(r && r[AUTO_KEY])); }
         catch (e) { try { done(JSON.parse(localStorage.getItem(AUTO_KEY) || 'null')); } catch (_) { showCsvInfo(); } }
@@ -5771,6 +5959,14 @@
   .ststat { flex-shrink:0; width:16px; text-align:center; font:700 12px system-ui; color:var(--baseline); }
   .ststat.done { color:var(--good); } .ststat.busy { color:var(--accent); } .ststat.err { color:var(--bad); }
   .wt-prog { display:flex; flex-direction:column; gap:6px; }
+  .wt-rapport { display:flex; flex-direction:column; gap:6px; border:1px solid var(--border); border-radius:10px; padding:8px 10px; background:var(--surface); font-size:12.5px; }
+  .rap-kop { display:flex; gap:6px; align-items:flex-start; color:var(--ink); } .rap-kop .ico-sm { flex:none; margin-top:2px; }
+  .rap-fout { color:var(--bad); }
+  .rap-scroll { max-height:260px; overflow:auto; }
+  .rap-tab { width:100%; border-collapse:collapse; font-size:12px; } .rap-tab th { text-align:left; color:var(--muted); font-weight:600; position:sticky; top:0; background:var(--surface); }
+  .rap-tab td, .rap-tab th { padding:4px 6px 4px 0; border-bottom:1px solid var(--grid); vertical-align:top; overflow-wrap:anywhere; } .rap-tab small { color:var(--muted); }
+  .rap-tab td:nth-child(-n+2), .rap-tab th:nth-child(-n+2) { white-space:nowrap; overflow-wrap:normal; }
+  .rap-knoppen { flex-wrap:wrap; gap:6px; }
   .prog-txt { font-size:12px; color:var(--ink-2); } .prog-txt b { color:var(--accent); font-variant-numeric:tabular-nums; }
   .prog-bar { height:6px; background:var(--grid); border-radius:999px; overflow:hidden; }
   .prog-bar span { display:block; height:100%; background:var(--accent); transition:width .35s var(--ease); }
@@ -6105,6 +6301,7 @@
     </select>
     <div class="stapbalk" id="stap-balk" style="display:none"></div>
     <div class="wt-prog" id="flow-progress" style="display:none"></div>
+    <div class="wt-rapport" id="flow-rapport" style="display:none"></div>
     </div>
 
     </div>
@@ -6451,8 +6648,9 @@
     // dan het volledige pad, dan het zoveelste item van dezelfde soort op die plek — nooit op tekst.
     function doelOpPositie(s) {
         const p = s.positie || {};
-        let el = null;
-        try { el = s.selector ? qs(s.selector) : null; } catch (e) {}
+        let el = opExactId(s, doc);
+        if (!el && p.pad && /^#[\w-]+$/.test(p.pad)) { try { el = qs(p.pad); } catch (e) {} if (el && !zelfdeSoort(el, s.fp)) el = null; }
+        if (!el) { try { el = s.selector ? qs(s.selector) : null; } catch (e) {} if (el && !zelfdeSoort(el, s.fp)) el = null; }
         if (!el && p.pad) { try { el = qs(p.pad); } catch (e) {} }
         if (!el && s.groep && s.groep.binnen && p.nr != null) el = knoppenInGroep(s.groep)[p.nr] || null;   // alleen binnen een vast gebied
         return el;

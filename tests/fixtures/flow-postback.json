@@ -1,0 +1,251 @@
+{
+  "steps": [
+    {
+      "detail": "elke ronde het adres uit de kolom “Linkje”",
+      "id": 1,
+      "mode": "url",
+      "name": "Naar adres uit “Linkje”",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "nav",
+      "url": "",
+      "urlKol": "Linkje"
+    },
+    {
+      "id": 2,
+      "mode": "fixed",
+      "ms": 8000,
+      "name": "Even wachten",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "wait"
+    },
+    {
+      "detail": "Wijzigen · vaste plek",
+      "fp": {
+        "cls": [
+          "btn-block",
+          "btn-primary",
+          "button_mutatie",
+          "padding_10"
+        ],
+        "html": "<input type=\"submit\" name=\"m$MC$btnWijzig\" value=\"Wijzigen\" onclick=\"javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;m$MC$btnWijzig&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))\" id=\"m_MC_btnWijzig\" class=\"btn-block btn-primary button_mutatie padding_10\">",
+        "lab": "Wijzigen",
+        "path": "#m_MC_btnWijzig",
+        "ph": "",
+        "tag": "INPUT",
+        "tid": "#m_MC_btnWijzig",
+        "typ": "submit"
+      },
+      "groep": {
+        "binnen": "",
+        "sig": "input.btn-block"
+      },
+      "id": 3,
+      "name": "Wijzigen",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "positie": {
+        "nr": 0,
+        "pad": "#m_MC_btnWijzig"
+      },
+      "rep": 1,
+      "selector": "#m_MC_btnWijzig",
+      "type": "click"
+    },
+    {
+      "id": 11,
+      "mode": "fixed",
+      "ms": 10000,
+      "name": "Even wachten",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "wait"
+    },
+    {
+      "bron": "lijst",
+      "col": "Relatie->E-mail adres",
+      "detail": "lijst aflopen: kolom “Relatie->E-mail adres”",
+      "fp": {
+        "cls": [
+          "field",
+          "form-control"
+        ],
+        "html": "<input name=\"m$MC$k1_5001\" type=\"text\" id=\"m_MC_k1_5001\" class=\"field form-control\">",
+        "lab": "",
+        "path": "#m_MC_tbl1>tbody>tr:nth-of-type(36)>td:nth-of-type(4)>input",
+        "ph": "",
+        "tag": "INPUT",
+        "tid": "#m_MC_tbl1",
+        "typ": "text"
+      },
+      "id": 4,
+      "kind": "tekstveld",
+      "name": "Veld: Relatie->E-mail adres",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "selector": "#m_MC_tbl1>tbody>tr:nth-of-type(36)>td:nth-of-type(4)>input",
+      "type": "setval",
+      "value": "{{Relatie->E-mail adres}}"
+    },
+    {
+      "id": 5,
+      "mode": "fixed",
+      "ms": 5000,
+      "name": "Even wachten",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "wait"
+    },
+    {
+      "detail": "klik op tekst met kolom “Titulatuur”",
+      "groep": {
+        "alles": true,
+        "binnen": "#m_MC_row1_7001 > td.cel:nth-of-type(3)"
+      },
+      "id": 6,
+      "match": {
+        "bron": "kolom",
+        "col": "Titulatuur",
+        "hoe": "bevat"
+      },
+      "name": "Klik op: Titulatuur",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "click"
+    },
+    {
+      "id": 8,
+      "mode": "fixed",
+      "ms": 5000,
+      "name": "Even wachten",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "wait"
+    },
+    {
+      "detail": "klik op tekst met kolom “Aanhef”",
+      "groep": {
+        "alles": true,
+        "binnen": "#m_MC_row1_7002 > td.cel:nth-of-type(3)"
+      },
+      "id": 7,
+      "match": {
+        "bron": "kolom",
+        "col": "Aanhef",
+        "hoe": "bevat"
+      },
+      "name": "Klik op: Aanhef",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "click"
+    },
+    {
+      "id": 9,
+      "mode": "fixed",
+      "ms": 5000,
+      "name": "Even wachten",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "wait"
+    },
+    {
+      "detail": "2 · vaste plek",
+      "fp": {
+        "cls": [],
+        "html": "<input id=\"m_MC_k2_6001_1\" type=\"radio\" name=\"m$MC$k2_6001\" value=\"2\" onclick=\"MutExChkList(this);\">",
+        "lab": "2",
+        "path": "tr:nth-of-type(51)>td:nth-of-type(3)>table>tbody>tr>td:nth-of-type(2)>span>input",
+        "ph": "",
+        "tag": "INPUT",
+        "tid": "",
+        "typ": "radio"
+      },
+      "groep": {
+        "binnen": "#m_MC_k2_6001 > tbody:nth-of-type(1) > tr:nth-of-type(1)",
+        "sig": "input"
+      },
+      "id": 15,
+      "name": "2",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "positie": {
+        "nr": 1,
+        "pad": "#m_MC_k2_6001_1"
+      },
+      "rep": 1,
+      "selector": "tr:nth-of-type(51)>td:nth-of-type(3)>table>tbody>tr>td:nth-of-type(2)>span>input",
+      "type": "click"
+    },
+    {
+      "id": 16,
+      "mode": "fixed",
+      "ms": 5000,
+      "name": "Even wachten",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "wait"
+    },
+    {
+      "detail": "Verzenden · vaste plek",
+      "fp": {
+        "cls": [
+          "btn",
+          "btn-primary",
+          "btn-verderrelatie"
+        ],
+        "html": "<input type=\"submit\" name=\"m$MC$btnVerzend\" value=\"Verzenden\" onclick=\"javascript:WebForm_DoPostBackWithOptions(new WebForm_PostBackOptions(&quot;m$MC$btnVerzend&quot;, &quot;&quot;, true, &quot;&quot;, &quot;&quot;, false, false))\" id=\"m_MC_btnVerzend\" class=\"btn btn-primary btn-verderrelatie\">",
+        "lab": "Verzenden",
+        "path": "#m_MC_btnVerzend",
+        "ph": "",
+        "tag": "INPUT",
+        "tid": "#m_MC_btnVerzend",
+        "typ": "submit"
+      },
+      "groep": {
+        "binnen": "#m_MC_pnlVerzendenBtns",
+        "sig": "input.btn"
+      },
+      "id": 13,
+      "name": "Verzenden",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "positie": {
+        "nr": 0,
+        "pad": "#m_MC_btnVerzend"
+      },
+      "rep": 1,
+      "selector": "#m_MC_btnVerzend",
+      "type": "click"
+    },
+    {
+      "id": 14,
+      "mode": "fixed",
+      "ms": 8000,
+      "name": "Even wachten",
+      "page": "/portaal/Zoeken.aspx?tab=relatie",
+      "pageUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+      "rep": 1,
+      "type": "wait"
+    }
+  ],
+  "delay": 600,
+  "repeat": 1,
+  "folder": "ParseLab",
+  "group": "",
+  "webhook": "",
+  "onerror": "skip",
+  "retries": 1,
+  "startUrl": "https://portaal.voorbeeld/portaal/Zoeken.aspx?tab=relatie",
+  "bron": "lijst"
+}

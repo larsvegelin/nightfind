@@ -288,8 +288,15 @@ if (chrome.alarms) {
     chrome.storage.onChanged.addListener((ch, area) => { if (area === 'local' && ch[PLAN_KEY] && !herplan.bezig) { herplan.bezig = true; herplan().finally(() => { herplan.bezig = false; }); } });
 }
 
+// Wanneer begon de laatste download (ook een die de site zelf start)? Een klik die een download geeft,
+// meldt in de pagina ook "pagina gaat weg", maar er komt dan geen nieuwe pagina. Zo hoeft het paneel
+// daar niet op te blijven wachten.
+let LAATSTE_DOWNLOAD = 0;
+try { chrome.downloads.onCreated.addListener(() => { LAATSTE_DOWNLOAD = Date.now(); }); } catch (e) {}
+
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     if (!msg) return;
+    if (msg.type === 'pl-download-sinds') { sendResponse({ ja: LAATSTE_DOWNLOAD >= (+msg.sinds || 0) - 1000 }); return true; }
     if (msg.type === 'pl-extern') { externOphalen(msg, sender.tab && sender.tab.id).then(sendResponse, e => sendResponse({ ok: false, err: (e && e.message) || 'fout' })); return true; }
     if (msg.type === 'pl-db') { dbBericht(msg).then(sendResponse, e => sendResponse({ ok: false, err: (e && e.message) || 'fout' })); return true; }
     if (msg.type === 'pl-plan-nu') { voerPlanUit(msg.id, true).then(sendResponse, e => sendResponse({ ok: false, err: e && e.message })); return true; }
