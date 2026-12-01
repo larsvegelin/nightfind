@@ -74,6 +74,17 @@ dat jij daar op het icoon klikt.
 - **Groter paneel** (instelling: normaal, groot of extra groot) en nooit meer naar links en rechts
   scrollen.
 
+### Nieuw in 1.52: compact paneel
+- **Eén smalle kolom** (400 px; *Groot* 470 en *Extra groot* 560 onder Instellingen) in plaats van twee kolommen van 780 px. De website houdt meer ruimte.
+- **Kop:** de naam van je flow (klik erop voor naam en map) en **⋯** met Mijn flows, Nieuwe flow, Resultaat en bestanden, Logboek, Startinstellingen, Instellingen, Taak importeren/exporteren, Donker/licht en Rondleiding.
+- **Geen tabs meer.** Een lege taak toont een begin-scherm met drie keuzes: *Doe het één keer voor*, *Stappen zelf kiezen* of *Taak importeren* (of: beschrijf het met AI). Onder de stappen staan **Stap toevoegen** en **Opnemen**.
+- **Stap toevoegen** is één lijst met alle soorten stappen per groep (Invullen, Klikken, Uitlezen, Pagina, Opslaan, Herhalen) en een zoekveld. Onder *Meer* staan tekst typen, toets indrukken, muis erboven, scrollen, alle PDF's downloaden en regel doorsturen (webhook). Na het toevoegen sluit het vak, zodat je de nieuwe stap meteen ziet.
+- **Stappen als compacte rijen** in plaats van losse kaarten. Wachtstappen zijn een dunne, grijze regel. De uitleg en instellingen van een stap zie je als je hem openklapt.
+- **Starten staat altijd onderaan:** *Test 1 regel* (één regel stap voor stap) en *Start*. Het pijltje ernaast geeft *Alles automatisch*, *Test: eerste 5 regels*, *Eerste 5 regels stap voor stap* en *Eén regel stap voor stap*. Tijdens een run staan daar Pauze en Stop.
+- **Startinstellingen** (hoe vaak, welke regels, volgende ronde, startpagina, manier van starten), **Resultaat** en **Instellingen** zijn inklapbare vakken onderaan.
+- **Taak importeren maakt een eigen flow**, ook in de cloud, met de naam uit het bestand. De flow die open stond wordt eerst bewaard en niet meer overschreven. *Taak exporteren* zet de naam in het bestand en in de bestandsnaam.
+- Alle stappen, instellingen en het gedrag van 1.51 zijn ongewijzigd.
+
 ### Nieuw in 1.51
 - **Paginawissels bewaakt.** Een klik die de pagina opnieuw laadt (bijvoorbeeld *Wijzigen* of *Verzenden* op een ASP.NET-portaal), of *Ga naar adres*: de oude pagina blijft nog even staan tot de server antwoordt. ParseLab ging daar tot nu toe gewoon door. De volgende knop werd op de oude pagina ingedrukt, een veld werd ingevuld en daarna weggegooid, en een wachtstap liep op de oude pagina af en was na het laden "op". Nu stopt ParseLab zodra de pagina weggaat, wacht tot de nieuwe pagina er helemaal staat en gaat daar verder. Start een klik een download in plaats van een nieuwe pagina, dan gaat ParseLab gewoon door.
 - **Wachtstappen werken altijd.** Komt er tijdens het wachten een nieuwe pagina, dan begint het wachten op de nieuwe pagina opnieuw.

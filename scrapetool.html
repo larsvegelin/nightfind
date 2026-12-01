@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ParseLab scrapetool</title>
-<meta name="description" content="Probeer het echte ParseLab-paneel 1.51 in je browser, op een voorbeeldwebshop. Zonder installatie, met voorbeelddata.">
+<meta name="description" content="Probeer het echte ParseLab-paneel 1.52 in je browser, op een voorbeeldwebshop. Zonder installatie, met voorbeelddata.">
 <meta name="robots" content="noindex">
 <link rel="icon" href="assets/parselab/logo.svg" type="image/svg+xml">
 <style>
@@ -121,12 +121,12 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
 <body>
 
 <div class="demo-bar" role="region" aria-label="ParseLab demo">
-  <b>ParseLab scrapetool 1.51</b><span class="tag">Demo in je browser</span>
+  <b>ParseLab scrapetool 1.52</b><span class="tag">Demo in je browser</span>
   <span>Het echte paneel van de extensie, op een voorbeeldwebshop.</span>
   <span class="sp"></span>
   <button type="button" data-lijst="adressen">Voorbeeldlijst met adressen</button>
   <button type="button" data-lijst="formulier">Voorbeeldlijst voor het formulier</button>
-  <a href="downloads/parselab-extension.zip" download>Download extensie 1.51</a>
+  <a href="downloads/parselab-extension.zip" download>Download extensie 1.52</a>
   <a class="groen" href="index.html">Naar de website</a>
 </div>
 <div class="klein-scherm">Op een klein scherm bedekt het paneel de pagina. Bekijk deze demo op een computer.</div>
@@ -1712,7 +1712,7 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
 
     window.__WT_TOGGLE__ = () => { host.style.display = host.style.display === 'none' ? 'block' : 'none'; };
     // ---- Grootte van het paneel ----
-    const MATEN = { normaal: [680, 1], groot: [780, 1], extra: [900, 1.04] };
+    const MATEN = { normaal: [400, 1], groot: [470, 1], extra: [560, 1.04] };   // 1.52: één smalle kolom
     // Zijbalk: vast aan de rechterkant over de volle hoogte; de website schuift opzij (geen overlap).
     function dock() {
         Object.assign(host.style, { top: '0', right: '0', left: 'auto', bottom: '0', height: '100vh', maxWidth: 'calc(100vw - 120px)' });
@@ -1770,9 +1770,9 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
         host.style.width = w + 'px'; setTimeout(dock, 0);
         const c = root.querySelector('.wt-card'); if (c) c.classList.toggle('wt-smal', w < 600);
         const card = root.querySelector('.wt-card'); if (card) card.style.setProperty('--z', String(v[1]));
-        if ($('#wt-size')) $('#wt-size').value = MATEN[m] ? m : 'groot';
+        if ($('#wt-size')) $('#wt-size').value = MATEN[m] ? m : 'normaal';
     }
-    applySize('groot');
+    applySize('normaal');
     // Venster kleiner/groter: paneel opnieuw passend maken (de pagina houdt altijd ruimte).
     let maatT = null; window.addEventListener('resize', () => { if (doc.documentElement.classList.contains('wt-nodock')) return; clearTimeout(maatT); maatT = setTimeout(() => { try { if (!$('.wt-body').classList.contains('wt-hidden')) applySize(HUIDIGE_MAAT); } catch (e) {} }, 150); });
     try { chrome.storage.local.get('pl-size', r => applySize(r && r['pl-size'])); } catch (e) {}
@@ -2240,6 +2240,7 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
         if (!step.page) { step.page = paginaSleutel(step.frame); step.pageUrl = location.href; }
         lusKoppel(step);
         steps.push(step); renderSteps(); renderFlow(); persist();
+        if (HUIDIGE_TAB === 'hand') toonTab('');
         toastStap(step);
     }
     function toastStap(step) {
@@ -2264,16 +2265,72 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
 
     // Inline vraag in het paneel (geen browser-popup): titel, uitleg, knoppen.
     let HUIDIGE_TAB = 'rec';
+    // 1.52: Opnemen, Stap toevoegen en AI zijn vakken die je opent en weer sluit (geen tabs meer).
+    // toonTab('') sluit ze; zonder stappen staat er dan een begin-scherm met drie keuzes.
     function toonTab(n) {
         if (n === 'flow') { const t = $('#wt-toast'); if (t) t.style.display = 'none'; const f = $('#tab-flow'); if (f) try { f.scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} return; }
-        if (['rec', 'hand', 'ai'].indexOf(n) < 0) n = 'rec';
+        if (['rec', 'hand', 'ai'].indexOf(n) < 0) n = '';
         HUIDIGE_TAB = n;
         $all('.wt-tab').forEach(b => b.classList.toggle('on', b.dataset.tab === n));
         ['rec', 'hand', 'ai'].forEach(k => { const p = $('#tab-' + k); if (p) p.style.display = k === n ? '' : 'none'; });
-        try { localStorage.setItem('pl-tab', n); } catch (e) {}
+        toonBegin();
+        if (!n) return;
+        const vak = $('#tab-' + n); try { vak.scrollIntoView({ block: 'nearest' }); } catch (e) {}
+        if (n === 'hand') { const z = $('#wt-stapzoek'); if (z) { z.value = ''; filterStappen(''); setTimeout(() => { try { z.focus(); } catch (e) {} }, 30); } }
+    }
+    function toonBegin() {
+        const b = $('#wt-begin'); if (!b) return;
+        let loopt = false; try { loopt = RUNNING; } catch (e) {}
+        const leeg = !steps.length && !HUIDIGE_TAB && !loopt && !OPNAME;
+        b.style.display = leeg ? '' : 'none';
+        const f = $('#tab-flow'); if (f) f.style.display = leeg ? 'none' : '';   // het lege stappenblok is dan dubbel
     }
     $all('.wt-tab').forEach(b => b.onclick = () => toonTab(b.dataset.tab));
-    setTimeout(() => { let t = null; try { t = localStorage.getItem('pl-tab'); } catch (e) {} toonTab(t && t !== 'flow' ? t : (steps.length ? 'hand' : 'rec')); }, 0);
+    setTimeout(() => toonTab(''), 0);
+    $all('[data-sluit]').forEach(b => b.onclick = () => toonTab(''));
+    function opnemenNu() { toonTab('rec'); const s = $('#rec-start'); if (s && !s.disabled) s.click(); }
+    $('#wt-plus').onclick = () => toonTab(HUIDIGE_TAB === 'hand' ? '' : 'hand');
+    $('#wt-opname').onclick = opnemenNu;
+    $all('[data-begin]').forEach(b => b.onclick = () => { const w = b.dataset.begin; if (w === 'rec') opnemenNu(); else if (w === 'import') $('#flow-import').click(); else toonTab(w); });
+    // Zoeken in "Stap toevoegen": op naam en uitleg van elke soort stap.
+    function filterStappen(q) {
+        q = String(q || '').trim().toLowerCase();
+        $all('#wt-quick .sk').forEach(g => {
+            let n = 0;
+            g.querySelectorAll('.sk-b').forEach(b => { const ok = !q || (b.textContent + ' ' + (b.title || '')).toLowerCase().indexOf(q) >= 0; b.style.display = ok ? '' : 'none'; if (ok) n++; });
+            g.style.display = n ? '' : 'none';
+        });
+    }
+    $('#wt-stapzoek').addEventListener('input', e => filterStappen(e.target.value));
+    // Vakken onderaan (Starten, Resultaat, Instellingen) openen en ernaartoe scrollen.
+    function openVak(id, sub) {
+        const d = $('#' + id); if (!d) return; d.open = true;
+        const s = sub ? $('#' + sub) : null; if (s) s.open = true;
+        setTimeout(() => { try { (s || d).scrollIntoView({ block: 'start', behavior: 'smooth' }); } catch (e) {} }, 30);
+    }
+    const MEER = {
+        flows: () => $('#cl-open').click(), nieuw: () => $('#cl-nieuw').click(), naam: () => $('#cl-naam').click(),
+        resultaat: () => openVak('resultaat-kaart'), logboek: () => openVak('resultaat-kaart', 'flow-logs'), starten: () => openVak('start-opties'), instellingen: () => openVak('wt-instel'),
+        import: () => $('#flow-import').click(), export: () => $('#flow-export').click(), thema: () => $('#flow-theme').click(), uitleg: () => $('#wt-help').click()
+    };
+    function sluitMenus() { ['#wt-meer-menu', '#wt-startmenu'].forEach(id => { const m = $(id); if (m) m.hidden = true; }); ['#wt-meer', '#wt-startmenu-knop'].forEach(id => { const k = $(id); if (k) k.setAttribute('aria-expanded', 'false'); }); }
+    function wisselMenu(id, knop) { const m = $(id), open = m.hidden; sluitMenus(); m.hidden = !open; knop.setAttribute('aria-expanded', String(open)); }
+    $('#wt-meer').onclick = e => { e.stopPropagation(); wisselMenu('#wt-meer-menu', e.currentTarget); };
+    $('#wt-startmenu-knop').onclick = e => { e.stopPropagation(); wisselMenu('#wt-startmenu', e.currentTarget); };
+    $all('[data-meer]').forEach(b => b.addEventListener('click', () => { sluitMenus(); const f = MEER[b.dataset.meer]; if (f) f(); }));
+    root.addEventListener('click', e => { if (!e.target.closest('.wt-menu') && !e.target.closest('#wt-meer') && !e.target.closest('#wt-startmenu-knop')) sluitMenus(); });
+    root.addEventListener('keydown', e => { if (e.key === 'Escape') sluitMenus(); });
+    // Starten met een andere manier (test, stap voor stap) zonder de standaard te veranderen.
+    function startMet(modus) { const sel = $('#flow-modus'); if (!sel) return; const oud = sel.value; sel.value = modus; $('#flow-run').click(); setTimeout(() => { sel.value = oud; }, 0); }
+    $all('[data-modus]').forEach(b => b.addEventListener('click', () => { sluitMenus(); startMet(b.dataset.modus); }));
+    $('#wt-test').onclick = () => startMet('stap1');
+    $('#wt-startopties-link').onclick = () => openVak('start-opties');
+    // Loopt er een taak? Dan Pauze en Stop tonen in plaats van "Test 1 regel" en het startmenu.
+    (function () {
+        const stop = $('#flow-stop'), card = root.querySelector('.wt-card'); if (!stop || !card) return;
+        const zet = () => { card.classList.toggle('wt-loopt', !stop.disabled); toonBegin(); };
+        new MutationObserver(zet).observe(stop, { attributes: true, attributeFilter: ['disabled'] }); zet();
+    })();
     function askInline(o) {
         const box = $('#wt-ask'); if (!box) return;
         box.style.display = 'block';
@@ -3512,7 +3569,7 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
     function renderSamenvatting() {
         const el = $('#wt-samenvatting'), lg = $('#wt-paginas'); if (!el) return;
         const pn = paginaNummers();
-        el.innerHTML = steps.length ? '<b>' + steps.length + ' stappen</b> · ' + pn.lijst.length + ' pagina' + (pn.lijst.length === 1 ? '' : '’s') + (flowRows.length ? ' · ' + flowRows.length + ' regels uit je lijst' : '') + (steps.some(x => x.frame) ? ' · ▣ = in een kader' : '') : 'Nog geen stappen — kies hieronder wat je wilt doen.';
+        el.innerHTML = steps.length ? '<b>' + steps.length + ' stappen</b> · ' + pn.lijst.length + ' pagina' + (pn.lijst.length === 1 ? '' : '’s') + (flowRows.length ? ' · ' + flowRows.length + ' regels uit je lijst' : '') + (steps.some(x => x.frame) ? ' · ▣ = in een kader' : '') : 'Nog geen stappen.';
         const tn = $('#tab-n'); if (tn) tn.textContent = steps.length ? String(steps.length) : '';
         const fs = $('#wt-flowsum'); if (fs) fs.textContent = steps.length ? steps.length + ' stappen · ' + pn.lijst.length + ' pagina' + (pn.lijst.length === 1 ? '' : '’s') : '';
         if (lg) lg.innerHTML = pn.lijst.length > 1 ? pn.lijst.map((u, k) => '<b>Pagina ' + (k + 1) + '</b> = <code>' + esc(u.slice(0, 40)) + '</code>').join(' · ') : '';
@@ -3559,6 +3616,7 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
     // Stap 1 heeft altijd een startadres: leeg? Dan het adres waar stap 1 is aangewezen.
     function vulStartUrl() { const e = $('#flow-startUrl'); if (!e || e.value.trim()) return; const s0 = steps.find(x => x.pageUrl && !x.frame); if (s0) { e.value = s0.pageUrl; persist(); } }
     function renderSteps() {
+        try { toonBegin(); } catch (e) {}
         const box = $('#flow-steps'); box.innerHTML = '';
         try { vulStartUrl(); } catch (e) {}
         renderSamenvatting(); try { renderAiContext(); } catch (e) {} try { renderRondes(); } catch (e) {} try { renderPaginaNav(); } catch (e) {} try { const ae = host.shadowRoot && host.shadowRoot.activeElement; if (!(ae && ae.closest && ae.closest('#lijst-box'))) renderLijst(); } catch (e) {}
@@ -5429,7 +5487,7 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
         } finally { CLOUD_LADEN = false; }
     }
     const tijdKort = t => { try { const d = new Date(t), z = n => String(n).padStart(2, '0'); return z(d.getDate()) + '-' + z(d.getMonth() + 1) + ' ' + z(d.getHours()) + ':' + z(d.getMinutes()); } catch (e) { return ''; } };
-    function clStatus(t, soort) { const e = $('#cl-stat'); if (!e) return; e.textContent = t; e.className = 'cl-stat' + (soort ? ' ' + soort : ''); }
+    function clStatus(t, soort) { const e = $('#cl-stat'); if (!e) return; e.textContent = t; e.title = t ? 'Cloud: ' + t : ''; e.className = 'cl-stat' + (soort ? ' ' + soort : ''); }
     function clKop() {
         const t = $('#cl-titel'), p = $('#cl-pad'); if (!t) return;
         t.textContent = CLOUD ? CLOUD.naam : (steps.length ? 'Naamloos' : 'Nieuwe flow');
@@ -5764,14 +5822,19 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
     }
 
     // Taakbestand (import/export, onder Gevorderd) — alleen stappen en instellingen.
-    $('#flow-export').onclick = () => download(serialise(), 'parselab-taak.json');
+    $('#flow-export').onclick = () => download(serialise(), 'parselab-taak' + (CLOUD && CLOUD.naam ? '-' + CLOUD.naam.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60) : '') + '.json');
     $('#flow-import').onchange = e => {
         const inp = e.target, f = inp && inp.files && inp.files[0]; if (!f) return;
         const rd = new FileReader();
-        rd.onload = () => {
+        rd.onload = async () => {
             try {
                 const d = JSON.parse(String(rd.result).replace(/^\uFEFF/, ''));
                 if (!d || !Array.isArray(d.steps)) throw new Error('er staan geen stappen in (verwacht: "steps": [ … ])');
+                // Een geïmporteerde taak wordt een eigen flow, ook in de cloud, met de naam uit het bestand.
+                // Zo overschrijft hij nooit de flow die open stond; die wordt eerst nog bewaard.
+                try { await cloudBewaar(true); } catch (_) {}
+                const naam = String(d.naam || (f && f.name) || '').replace(/\.json$/i, '').replace(/^parselab-taak-?/i, '').replace(/[-_]+/g, ' ').trim() || 'Geïmporteerde taak';
+                CLOUD = { naam: naam.slice(0, 120), map: '', meeLijst: false }; CLOUD_LAATST = ''; clBewaarHuidig();
                 applyState(d); persistNow();   // meteen bewaren: anders kwam na een paginawissel de oude taak terug
                 log('↥ Taak geïmporteerd: ' + d.steps.length + ' stappen.', true); try { inp.value = ''; } catch (_) {}
             } catch (err) { log('⚠ Ongeldig taakbestand: ' + err.message, true); }
@@ -5851,7 +5914,8 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
             onerror: $('#flow-onerror') ? $('#flow-onerror').value : 'skip',
             retries: $('#flow-retries') ? +$('#flow-retries').value || 0 : 0,
             startUrl: $('#flow-startUrl') ? $('#flow-startUrl').value.trim() : '',
-            bron: $('#flow-bron') ? $('#flow-bron').value : 'lijst'
+            bron: $('#flow-bron') ? $('#flow-bron').value : 'lijst',
+            naam: CLOUD && CLOUD.naam ? CLOUD.naam : ''
         }));
     }
     function applyState(d) {
@@ -6409,6 +6473,111 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
   .wt-ask { background:var(--surface) !important; border:1px solid var(--accent) !important; color:var(--ink); }
   code { background:color-mix(in srgb, var(--accent) 16%, transparent); }
   .hint { color:var(--muted); }
+
+  /* ===== 1.52: compact, één kolom, alles bereikbaar maar rustiger ===== */
+  .wt-card.wt-compact { position:relative; font-size:13px; }
+  .wt-card.wt-compact .wt-head { padding:8px 6px 8px 12px; gap:4px; }
+  .wt-card.wt-compact .wt-head .brand { flex:none; width:22px; height:22px; border-radius:7px; }
+  .wt-card.wt-compact .cloudbalk { flex:1; min-width:0; margin:0; gap:4px; }
+  .wt-card.wt-compact .cl-naam { border:0; padding:5px 6px; font-size:14px; border-radius:8px; }
+  .wt-card.wt-compact .cl-naam:hover { background:color-mix(in srgb, var(--ink) 7%, transparent); }
+  .wt-card.wt-compact .cl-naam .ico { display:none; }
+  .wt-card.wt-compact .cl-naam b { font-size:14px; }
+  .wt-card.wt-compact .cl-stat { font-size:11px; white-space:nowrap; max-width:96px; overflow:hidden; text-overflow:ellipsis; }
+  .wt-card.wt-compact #cl-open, .wt-card.wt-compact #cl-nieuw { display:none; }
+  .wt-card.wt-compact .wt-tabs, .wt-card.wt-compact #wt-phases { display:none !important; }
+  .wt-card.wt-compact .wt-cols { display:block; flex:1 1 auto; min-height:0; height:auto; max-height:none; overflow-y:auto; overflow-x:hidden; }
+  .wt-card.wt-compact .wt-links { border:0; padding:12px; gap:12px; overflow:visible; background:var(--page); }
+  .wt-card.wt-compact .kaart { padding:10px; gap:8px; border-radius:12px; }
+  .wt-card.wt-compact details.kaart > summary { cursor:pointer; list-style:none; display:flex; align-items:center; gap:8px; font-size:13px; }
+  .wt-card.wt-compact details.kaart > summary::-webkit-details-marker { display:none; }
+  .wt-card.wt-compact details.kaart > summary .hint { margin-left:auto; font-size:12px; text-align:right; }
+  .wt-card.wt-compact details.kaart:not([open]) { padding:9px 10px; }
+  /* Begin-scherm */
+  .wt-begin { display:flex; flex-direction:column; gap:8px; }
+  .wt-begin h3 { margin:2px 0 0; font:700 19px var(--font-display, system-ui); letter-spacing:-.01em; color:var(--ink); }
+  .wt-begin p { margin:0 0 2px; font-size:13px; }
+  .wt-keuze { display:flex; align-items:flex-start; gap:10px; text-align:left; padding:11px 12px; border:1px solid var(--grid); border-radius:12px; background:var(--surface); color:var(--ink); cursor:pointer; font:13px system-ui, sans-serif; }
+  .wt-keuze:hover { border-color:color-mix(in srgb, var(--ink) 30%, var(--grid)); }
+  .wt-keuze.hoofd { border-color:color-mix(in srgb, var(--accent) 55%, transparent); background:color-mix(in srgb, var(--accent) 9%, var(--surface)); }
+  .wt-keuze .ico { flex:none; margin-top:2px; } .wt-keuze.hoofd .ico { color:#f06363; }
+  .wt-keuze > span { display:flex; flex-direction:column; gap:2px; } .wt-keuze small { color:var(--ink-2); font-size:12px; line-height:1.35; }
+  .wt-linkje { align-self:flex-start; background:none; border:0; padding:2px 4px; color:var(--accent); font:12px system-ui, sans-serif; cursor:pointer; text-decoration:underline; }
+  /* Vakken: Opnemen, Stap toevoegen, AI */
+  .wt-card.wt-compact .wt-tabpane { background:var(--surface); border:1px solid color-mix(in srgb, var(--accent) 40%, var(--grid)); border-radius:12px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .wt-card.wt-compact .wt-tabpane[style*="display: none"], .wt-card.wt-compact .wt-tabpane[style*="display:none"] { display:none !important; }
+  .sheet-kop { display:flex; align-items:center; gap:8px; } .sheet-kop b { font-size:14px; color:var(--ink); } .sheet-kop .hint { flex:1; font-size:12px; }
+  .sheet-zoek { display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; border:1px solid var(--baseline); border-radius:10px; background:var(--page); color:var(--muted); }
+  .sheet-zoek:focus-within { border-color:var(--accent); }
+  .sheet-zoek input { flex:1; min-width:0; border:0; outline:none; background:none; color:var(--ink); font:13px system-ui, sans-serif; }
+  .wt-card.wt-compact .wt-soorten { display:flex; flex-direction:column; gap:6px; }
+  .wt-card.wt-compact .wt-soorten .sk { background:transparent; border:0; box-shadow:none; padding:0; gap:1px; border-radius:0; }
+  .wt-card.wt-compact .wt-soorten .sk-kop { border:0; padding:4px 4px 2px; margin:0; font:600 11px system-ui, sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .wt-card.wt-compact .wt-soorten .sk-kop .ico { color:var(--g, var(--muted)); }
+  .wt-card.wt-compact .wt-soorten .sk-b { width:100%; padding:7px 8px; border-radius:8px; font:500 13px system-ui, sans-serif; color:var(--ink); }
+  .wt-card.wt-compact .wt-soorten .sk-b .ico { color:var(--g, var(--muted)); }
+  .g-me { --g:var(--muted); }
+  .sheet-alt { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; border-top:1px solid var(--grid); padding-top:8px; }
+  .sheet-alt .wt-btn { justify-content:center; padding:6px 8px; font-size:12.5px; min-height:34px; }
+  .sheet-alt [data-begin="rec"] .ico { color:#f06363; }
+  /* Lijst */
+  .wt-card.wt-compact #invoer-kaart .knoprij { gap:5px; }
+  .wt-card.wt-compact #invoer-kaart .knoprij .wt-btn { flex:0 0 auto; min-height:28px; padding:3px 9px; font-size:12px; }
+  .wt-card.wt-compact #invoer-kaart .kaartkop { font-size:13px; }
+  .wt-card.wt-compact #invoer-kaart .instelrij { padding:2px 0; font-size:12px; }
+  .wt-card.wt-compact #invoer-kaart #flow-csvinfo { font-size:12px; }
+  /* Stappen: rijen in plaats van losse kaarten; wachtstappen als dunne regel */
+  .wt-card.wt-compact .wt-flowblok { display:flex; flex-direction:column; gap:6px; }
+  .wt-card.wt-compact .flow-kop { display:flex; align-items:center; gap:8px; }
+  .wt-card.wt-compact .flow-kop h4 { margin:0; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--muted); }
+  .wt-card.wt-compact .flow-kop .hint { margin-left:auto; font-size:12px; }
+  .wt-card.wt-compact .flow-knoppen { gap:2px; }
+  .wt-card.wt-compact .flow-knoppen .wt-btn { min-height:26px; padding:3px 8px; font-size:12px; border-color:transparent; }
+  .wt-card.wt-compact #wt-flow { display:none !important; }
+  .wt-card.wt-compact .rnd { position:static; box-shadow:none; border:1px solid var(--grid); padding:6px 8px; font-size:12px; }
+  .wt-card.wt-compact .pgblok { border-radius:10px; margin-bottom:8px; background:var(--surface); }
+  .wt-card.wt-compact .pgkop { padding:6px 10px; font-size:12px; }
+  .wt-card.wt-compact .pginh { padding:3px; }
+  .wt-card.wt-compact .stprow { border:0 !important; border-radius:8px; background:transparent; margin:0 0 1px !important; padding:5px 6px !important; gap:8px; box-shadow:none !important; }
+  .wt-card.wt-compact .stprow:not(.open):hover { background:color-mix(in srgb, var(--ink) 6%, transparent); }
+  .wt-card.wt-compact .stprow.open { background:color-mix(in srgb, var(--ink) 5%, transparent); outline:1px solid color-mix(in srgb, var(--accent) 45%, var(--grid)); }
+  .wt-card.wt-compact .stprow:not(.open) .stdet { display:none; }
+  .wt-card.wt-compact .stgrip { opacity:0; } .wt-card.wt-compact .stprow:hover .stgrip { opacity:1; }
+  .wt-card.wt-compact .stnum { width:18px; height:18px; border:0; font-size:11px; }
+  .wt-card.wt-compact .sticoon { width:22px; height:22px; border-radius:6px; }
+  .wt-card.wt-compact .stname.kort { font-size:13px; font-weight:500; }
+  .wt-card.wt-compact .stvb { font:12px ui-monospace, Menlo, monospace; }
+  .wt-card.wt-compact .stprow:not(.open):has(.b-wait) { padding:0 6px !important; }
+  .wt-card.wt-compact .stprow:not(.open):has(.b-wait) .stname { font-size:12px; font-weight:400; color:var(--muted); }
+  .wt-card.wt-compact .stprow:not(.open):has(.b-wait) .sticoon { width:18px; height:18px; background:transparent; }
+  .wt-card.wt-compact .stins { height:6px; margin:0; }
+  .wt-card.wt-compact .rondeinde { font-size:12px; padding:6px 8px; }
+  .stap-knoppen { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; }
+  .stap-knoppen .wt-btn { justify-content:center; border-style:dashed; min-height:36px; font-size:13px; }
+  .stap-knoppen #wt-opname .ico { color:#f06363; }
+  /* Voettekst met Start */
+  .wt-voet { flex:none; position:relative; border-top:1px solid var(--grid); background:var(--page); padding:8px 12px 10px; display:flex; flex-direction:column; gap:6px; }
+  .voet-status { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+  .wt-card.wt-compact .voet-status .wt-sum { display:block !important; flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:12px; }
+  .voet-status .wt-linkje { margin-left:auto; flex:none; }
+  .voet-knoppen { display:flex; gap:6px; }
+  .voet-knoppen .wt-btn { min-height:38px; justify-content:center; font-size:13px; padding:7px 10px; }
+  .voet-knoppen #wt-test { flex:1; }
+  .start-split { flex:1.5; display:flex; min-width:0; }
+  .start-split #flow-run { flex:1; min-width:0; border-radius:var(--radius-ctl) 0 0 var(--radius-ctl); }
+  .start-split .pijl { width:34px; flex:none; padding:0; border-radius:0 var(--radius-ctl) var(--radius-ctl) 0; border-left:1px solid rgba(0,0,0,.25); }
+  .wt-card.wt-compact:not(.wt-loopt) #flow-pause, .wt-card.wt-compact:not(.wt-loopt) #flow-stop { display:none; }
+  .wt-card.wt-compact.wt-loopt #wt-test, .wt-card.wt-compact.wt-loopt #wt-startmenu-knop { display:none; }
+  .wt-card.wt-compact.wt-loopt .start-split #flow-run { border-radius:var(--radius-ctl); }
+  .wt-card.wt-compact.wt-loopt #flow-pause, .wt-card.wt-compact.wt-loopt #flow-stop { flex:1; }
+  /* Menu's (⋯ en de pijl naast Start) */
+  .wt-menu { position:absolute; z-index:40; min-width:230px; padding:4px; background:var(--surface); border:1px solid var(--baseline); border-radius:10px; box-shadow:0 12px 32px rgba(0,0,0,.45); display:flex; flex-direction:column; }
+  .wt-menu[hidden] { display:none !important; }
+  .wt-menu button { display:flex; align-items:center; gap:8px; padding:7px 10px; border:0; border-radius:6px; background:none; color:var(--ink); font:13px system-ui, sans-serif; text-align:left; cursor:pointer; }
+  .wt-menu button:hover, .wt-menu button:focus-visible { background:color-mix(in srgb, var(--ink) 9%, transparent); }
+  .wt-menu hr { border:0; border-top:1px solid var(--grid); margin:4px 2px; }
+  #wt-meer-menu { top:44px; right:8px; }
+  #wt-startmenu { bottom:100%; right:12px; margin-bottom:6px; }
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
   <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></symbol>
@@ -6473,27 +6642,36 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
   <symbol id="i-down" viewBox="0 0 24 24"><path d="M6 10l6 6 6-6"/></symbol>
   <symbol id="i-file-plus" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></symbol>
   <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></symbol>
 </defs></svg>
-<div class="wt-card wt-dark">
-  <div class="wt-head"><span class="brand" aria-hidden="true"><svg viewBox="0 0 18 18" width="14" height="14" fill="none"><circle cx="4" cy="4" r="2.2" fill="currentColor"/><circle cx="4" cy="14" r="2.2" fill="currentColor"/><circle cx="14" cy="9" r="2.2" fill="currentColor"/><path d="M4 6.2v5.6M5.9 5.1 12 8M5.9 12.9 12 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><b>ParseLab</b><span class="sp"></span>
+<div class="wt-card wt-dark wt-compact">
+  <div class="wt-head"><span class="brand" aria-hidden="true"><svg viewBox="0 0 18 18" width="14" height="14" fill="none"><circle cx="4" cy="4" r="2.2" fill="currentColor"/><circle cx="4" cy="14" r="2.2" fill="currentColor"/><circle cx="14" cy="9" r="2.2" fill="currentColor"/><path d="M4 6.2v5.6M5.9 5.1 12 8M5.9 12.9 12 10" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></span><div class="cloudbalk" id="cloud-balk"><button class="cl-naam" id="cl-naam" title="Naam en map van deze flow">` + IC('folder', 'ico-sm') + `<span class="cl-pad" id="cl-pad"></span><b id="cl-titel">Nieuwe flow</b></button><span class="cl-stat" id="cl-stat"></span><button class="wt-btn alt mini" id="cl-open" title="Je flows (per map)">` + IC('layers', 'ico-sm') + `<span>Flows</span></button><button class="wt-btn alt mini" id="cl-nieuw" title="Nieuwe lege flow">` + IC('plus', 'ico-sm') + `</button></div>
     <span class="recbadge" id="wt-recbadge" style="display:none">● Opname</span>
+    <button class="wt-ico" id="wt-meer" title="Meer: flows, resultaat, instellingen" aria-label="Meer" aria-haspopup="menu" aria-expanded="false">` + IC('more') + `</button>
     <button class="wt-ico" id="wt-help" title="Uitleg / rondleiding">` + IC('help') + `</button>
     <button class="wt-ico" id="wt-min" title="Inklappen">` + IC('min') + `</button>
     <button class="wt-ico" id="wt-close" title="Sluiten">` + IC('x') + `</button>
   </div>
+  <div class="wt-menu" id="wt-meer-menu" role="menu" hidden><button role="menuitem" data-meer="flows">` + IC('layers', 'ico-sm') + `<span>Mijn flows</span></button><button role="menuitem" data-meer="nieuw">` + IC('plus', 'ico-sm') + `<span>Nieuwe flow</span></button><button role="menuitem" data-meer="naam">` + IC('edit', 'ico-sm') + `<span>Naam en map van deze flow</span></button><hr><button role="menuitem" data-meer="resultaat">` + IC('download', 'ico-sm') + `<span>Resultaat en bestanden</span></button><button role="menuitem" data-meer="logboek">` + IC('list', 'ico-sm') + `<span>Logboek</span></button><button role="menuitem" data-meer="starten">` + IC('play', 'ico-sm') + `<span>Startinstellingen</span></button><button role="menuitem" data-meer="instellingen">` + IC('gear', 'ico-sm') + `<span>Instellingen</span></button><hr><button role="menuitem" data-meer="import">` + IC('upload', 'ico-sm') + `<span>Taak importeren</span></button><button role="menuitem" data-meer="export">` + IC('download', 'ico-sm') + `<span>Taak exporteren</span></button><button role="menuitem" data-meer="thema">` + IC('moon', 'ico-sm') + `<span>Donker / licht</span></button><button role="menuitem" data-meer="uitleg">` + IC('help', 'ico-sm') + `<span>Rondleiding</span></button></div>
   <div class="wt-body">
     <div class="wt-onb" id="wt-onboard" style="display:none"></div>
     <div class="wt-cols"><div class="wt-links">
-      <div class="wt-tabs" role="tablist"><button class="wt-tab on" data-tab="rec" role="tab">` + IC('rec', 'ico-sm') + `<span>Opnemen</span></button><button class="wt-tab" data-tab="hand" role="tab">` + IC('hand', 'ico-sm') + `<span>Handmatig</span></button><button class="wt-tab" data-tab="ai" role="tab">` + IC('spark', 'ico-sm') + `<span>AI</span></button></div>
+      <div class="wt-tabs" role="tablist" hidden><button class="wt-tab on" data-tab="rec" role="tab">` + IC('rec', 'ico-sm') + `<span>Opnemen</span></button><button class="wt-tab" data-tab="hand" role="tab">` + IC('hand', 'ico-sm') + `<span>Handmatig</span></button><button class="wt-tab" data-tab="ai" role="tab">` + IC('spark', 'ico-sm') + `<span>AI</span></button></div>
     <div class="wt-pagebar" id="wt-pagebar" style="display:none"></div>
     <div class="wt-ask" id="wt-ask" style="display:none"></div>
     <div class="wt-toast" id="wt-toast" style="display:none"></div>
+    <div class="cl-paneel" id="cl-paneel" style="display:none"></div>
+    <div class="wt-rapport" id="flow-rapport" style="display:none"></div>
+    <div class="wt-begin" id="wt-begin" style="display:none"><h3>Wat moet ParseLab doen?</h3><p class="hint">Kies hoe je begint. Alles is later aan te passen.</p><button class="wt-keuze hoofd" data-begin="rec">` + IC('rec', 'ico-sm') + `<span><b>Doe het één keer voor</b><small>Klik en vul in zoals je gewend bent. ParseLab maakt er stappen van.</small></span></button><button class="wt-keuze" data-begin="hand">` + IC('plus', 'ico-sm') + `<span><b>Stappen zelf kiezen</b><small>Uit één lijst: ga naar adres, klik, vul in, lees uit, sla op.</small></span></button><button class="wt-keuze" data-begin="import">` + IC('upload', 'ico-sm') + `<span><b>Taak importeren</b><small>Een taakbestand (.json) dat je eerder bewaarde of kreeg.</small></span></button><button class="wt-linkje" data-begin="ai">of beschrijf het in je eigen woorden (AI)</button></div>
     <div class="wt-tabpane" id="tab-rec">
+      <div class="sheet-kop"><b>Opnemen</b><span class="hint">doe je taak één keer voor</span><button class="wt-ico" data-sluit title="Sluiten" aria-label="Sluiten">` + IC('x') + `</button></div>
       <div class="wt-row wt-primary"><button class="wt-btn rec" id="rec-start">` + IC('rec', 'ico-sm') + `<span>Opname starten</span></button><button class="wt-btn alt" id="rec-stop" disabled>` + IC('stop', 'ico-sm') + `<span>Stop</span></button></div>
       <div class="hint" id="rec-status">Klik op Opname starten en doe je taak op de pagina.</div>
       <ol class="rec-lijst" id="rec-lijst"></ol>
     </div>
     <div class="wt-tabpane" id="tab-hand" style="display:none">
+      <div class="sheet-kop"><b>Stap toevoegen</b><span class="hint">kies of zoek</span><button class="wt-ico" data-sluit title="Sluiten" aria-label="Sluiten">` + IC('x') + `</button></div>
+      <label class="sheet-zoek">` + IC('search', 'ico-sm') + `<input id="wt-stapzoek" type="search" placeholder="Wat moet er gebeuren? bv. pdf, klik, adres" aria-label="Zoek een stap"></label>
     <div class="wt-coach" id="wt-coach"></div>
     <div class="wt-soorten" id="wt-quick">
       <div class="sk g-in"><div class="sk-kop">` + IC('edit', 'ico-sm') + `<span>Invullen</span></div><button class="sk-b" data-quick="input" title="Elke ronde de volgende regel uit je invoerlijst">` + IC('list', 'ico-sm') + `<span>Lijst aflopen</span></button><button class="sk-b" data-quick="in-vast" title="Elke ronde dezelfde waarde">` + IC('pin', 'ico-sm') + `<span>Standaard&shy;waarde</span></button><button class="sk-b" data-quick="in-op" title="Elke ronde één hoger">` + IC('hash', 'ico-sm') + `<span>Oplopend</span></button><button class="sk-b" data-quick="in-logica" title="Datum, als…dan of formule">` + IC('branch', 'ico-sm') + `<span>Logica</span></button><button class="sk-b" data-quick="in-eerder" title="Een eerder uitgelezen of ingevulde waarde">` + IC('repeat', 'ico-sm') + `<span>Eerder element</span></button><button class="sk-b" data-quick="in-dropdown" title="Dropdown: een vaste keuze of de waarde uit een kolom van je lijst">` + IC('chevron-down', 'ico-sm') + `<span>Dropdown</span></button><button class="sk-b" data-quick="type">` + IC('keyboard', 'ico-sm') + `<span>Tekst typen</span></button></div>
@@ -6502,10 +6680,13 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
       <div class="sk g-pg"><div class="sk-kop">` + IC('doc', 'ico-sm') + `<span>Pagina</span></div><button class="sk-b" data-quick="goto" title="Naar een URL die je opgeeft">` + IC('goto', 'ico-sm') + `<span>Ga naar adres</span></button><button class="sk-b" data-quick="nav" title="Terug naar de vorige pagina of de lijst">` + IC('back', 'ico-sm') + `<span>Terug</span></button><button class="sk-b" data-quick="wait">` + IC('clock', 'ico-sm') + `<span>Wachten</span></button><button class="sk-b" data-quick="scrollload" title="Scrollen tot alles er staat">` + IC('move', 'ico-sm') + `<span>Alles laden</span></button></div>
       <div class="sk g-op"><div class="sk-kop">` + IC('save', 'ico-sm') + `<span>Opslaan</span></div><button class="sk-b" data-quick="print" title="Zoals Ctrl+P → Opslaan als PDF">` + IC('printer', 'ico-sm') + `<span>PDF</span></button><button class="sk-b" data-quick="shot" title="Wat je ziet als afbeelding">` + IC('camera', 'ico-sm') + `<span>Screenshot</span></button><button class="sk-b" data-quick="images" title="Alle PDF-koppelingen op de pagina">` + IC('download', 'ico-sm') + `<span>Alle PDF's</span></button></div>
       <div class="sk g-he"><div class="sk-kop">` + IC('repeat', 'ico-sm') + `<span>Herhalen</span></div><button class="sk-b" data-quick="rijlus" title="Alle regels van je lijst die bij deze ronde horen (bv. alle polissen van één klant)">` + IC('list', 'ico-sm') + `<span>Lus: elke regel van de ronde</span></button><button class="sk-b" data-quick="loop" title="Dezelfde stappen voor elk item in een lijst">` + IC('repeat', 'ico-sm') + `<span>Lus: elk item</span></button><button class="sk-b" data-quick="endloop">` + IC('check', 'ico-sm') + `<span>Lus afsluiten</span></button></div>
+      <div class="sk g-me"><div class="sk-kop">` + IC('plus', 'ico-sm') + `<span>Meer</span></div><button class="sk-b" data-add="type" title="Tekst typen in het veld dat actief is">` + IC('keyboard', 'ico-sm') + `<span>Tekst typen</span></button><button class="sk-b" data-add="key" title="Bijvoorbeeld Enter of Tab">` + IC('keyboard', 'ico-sm') + `<span>Toets indrukken</span></button><button class="sk-b" data-add="hover" title="Muis erboven houden, bv. voor een menu">` + IC('mouse', 'ico-sm') + `<span>Muis erboven</span></button><button class="sk-b" data-add="scroll" title="Naar een plek of naar onderen">` + IC('move', 'ico-sm') + `<span>Scrollen</span></button><button class="sk-b" data-add="images" title="Alle PDF’s op deze pagina downloaden">` + IC('download', 'ico-sm') + `<span>Alle PDF’s downloaden</span></button><button class="sk-b" data-add="webhook" title="Elke regel doorsturen naar een eigen adres (https)">` + IC('send', 'ico-sm') + `<span>Regel doorsturen (webhook)</span></button></div>
     </div>
+      <div class="sheet-alt"><button class="wt-btn alt" data-begin="rec">` + IC('rec', 'ico-sm') + `<span>Doe het voor</span></button><button class="wt-btn alt" data-begin="ai">` + IC('spark', 'ico-sm') + `<span>Beschrijf het (AI)</span></button></div>
     <div class="wt-site" id="site-box" style="display:none"></div>
     </div>
     <div class="wt-tabpane" id="tab-ai" style="display:none">
+      <div class="sheet-kop"><b>Beschrijf het (AI)</b><span class="hint">in gewone taal</span><button class="wt-ico" data-sluit title="Sluiten" aria-label="Sluiten">` + IC('x') + `</button></div>
 
       <div class="hint ai-context" id="ai-context" style="display:none"></div>
       <label class="row hint"><input type="checkbox" id="ai-volg" checked> AI volgt het element als de pagina verandert (zelfherstel)</label>
@@ -6519,7 +6700,6 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
         <div class="wt-row"><button class="wt-btn" id="ai-save">Opslaan</button><button class="wt-btn alt" id="ai-test">Test verbinding</button><span class="hint" id="ai-status"></span></div>
       </details>
     </div>
-    </div><div class="wt-rechts">
     <section class="kaart" id="invoer-kaart">
       <div class="kaartkop">` + IC('table', 'ico-sm') + `<b>Lijst</b><span class="hint" id="lijst-kort">nog geen lijst</span></div>
       <div class="knoprij">
@@ -6533,15 +6713,17 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
       <div class="hint" id="flow-csvinfo">Geen lijst geladen — de taak draait één keer.</div>
       <details id="lijst-details"><summary class="hint">lijst bekijken / aanpassen</summary><div class="lijstbox" id="lijst-box"></div></details>
     </section>
-    <div class="wt-kop">
-    <div class="wt-top">
-    <div class="wt-phases" id="wt-phases"></div>
-      <div class="wt-sum" id="wt-samenvatting">Nog geen stappen.</div>
-    <div class="wt-row wt-primary">
-      <button class="wt-btn run" id="flow-run">` + IC('play') + ` <span data-i18n="start">Start</span></button>
-      <button class="wt-btn alt" id="flow-pause" disabled>` + IC('pause') + ` <span data-i18n="pause">Pauze</span></button>
-      <button class="wt-btn alt" id="flow-stop" disabled>` + IC('stop') + ` <span data-i18n="stop">Stop</span></button>
+    <div class="wt-flowblok" id="tab-flow">
+    <div class="flow-kop"><h4>` + IC('flow', 'ico-sm') + `<span>Stappen</span> <span class="tabn" id="tab-n"></span></h4><span class="hint" id="wt-flowsum"></span></div>
+    <div class="knoprij flow-knoppen"><button class="wt-btn alt" id="flow-bewerk">` + IC('edit', 'ico-sm') + `<span>Aanpassen</span></button><button class="wt-btn alt" id="flow-alleweg">` + IC('trash', 'ico-sm') + `<span>Alles verwijderen</span></button><span class="hint" id="flow-uitleg"></span></div>
+    <div class="pnav" id="pagina-nav" style="display:none"></div>
+    <div class="rnd" id="ronde-box" style="display:none"></div>
+    <div class="hint" id="wt-paginas" style="display:none"></div>
+    <div class="fc" id="wt-flow"></div>
+    <div id="flow-steps"></div>
+    <div class="stap-knoppen"><button class="wt-btn alt" id="wt-plus">` + IC('plus', 'ico-sm') + `<span>Stap toevoegen</span></button><button class="wt-btn alt" id="wt-opname">` + IC('rec', 'ico-sm') + `<span>Opnemen</span></button></div>
     </div>
+    <details class="kaart" id="start-opties"><summary>` + IC('play', 'ico-sm') + `<b>Starten</b><span class="hint">hoe vaak, welke regels, tempo</span></summary>
     <div class="aantalrij"><span class="hint">Hoe vaak</span>
       <select id="flow-aantal-modus" class="wt-num"><option value="lijst">Lijst afwerken</option><option value="aantal">Aantal keer</option></select>
       <input id="flow-aantal" type="number" min="1" value="1" class="wt-num" style="display:none" title="Hoe vaak de taak wordt uitgevoerd">
@@ -6562,32 +6744,15 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
         <option value="direct">meteen</option>
       </select>
       <input id="flow-tussen-sec" type="number" min="1" value="3" class="wt-num" style="display:none;width:64px" title="seconden"><span class="hint" id="tussen-sec-lbl" style="display:none">sec</span></div>
+    <div class="startpg" id="startpg-rij"><span class="startpg-l">` + IC('globe', 'ico-sm') + `<span>Start op</span></span><input id="flow-startUrl" class="wt-num" placeholder="adres van stap 1 (https://…)" title="Elke ronde begint op deze pagina. ParseLab wacht tot hij helemaal geladen is."><button class="mini" id="flow-startUrl-hier" title="Deze pagina">` + IC('target', 'ico-sm') + `</button></div>
     <select id="flow-modus" class="wt-modus" title="Hoe wil je starten?">
       <option value="alles">▶ Alles automatisch</option>
       <option value="test5">🧪 Test: eerste 5 rondes, daarna vragen</option>
       <option value="stap5">👣 Eerste 5 rondes stap voor stap</option>
       <option value="stap1">👣 Eén testronde stap voor stap</option>
     </select>
-    <div class="stapbalk" id="stap-balk" style="display:none"></div>
-    <div class="wt-prog" id="flow-progress" style="display:none"></div>
-    <div class="wt-rapport" id="flow-rapport" style="display:none"></div>
-    </div>
-
-    </div>
-    <div class="wt-flowblok" id="tab-flow">
-    <div class="flow-kop"><h4>` + IC('flow', 'ico-sm') + `<span>Flow</span> <span class="tabn" id="tab-n"></span></h4><span class="hint" id="wt-flowsum"></span></div>
-    <div class="knoprij flow-knoppen"><button class="wt-btn alt" id="flow-bewerk">` + IC('edit', 'ico-sm') + `<span>Aanpassen</span></button><button class="wt-btn alt" id="flow-alleweg">` + IC('trash', 'ico-sm') + `<span>Alles verwijderen</span></button><span class="hint" id="flow-uitleg"></span></div>
-    <div class="pnav" id="pagina-nav" style="display:none"></div>
-    <div class="rnd" id="ronde-box" style="display:none"></div>
-    <div class="hint" id="wt-paginas" style="display:none"></div>
-    <div class="cloudbalk" id="cloud-balk"><button class="cl-naam" id="cl-naam" title="Naam en map van deze flow">` + IC('folder', 'ico-sm') + `<span class="cl-pad" id="cl-pad"></span><b id="cl-titel">Nieuwe flow</b></button><span class="cl-stat" id="cl-stat"></span><button class="wt-btn alt mini" id="cl-open" title="Je flows (per map)">` + IC('layers', 'ico-sm') + `<span>Flows</span></button><button class="wt-btn alt mini" id="cl-nieuw" title="Nieuwe lege flow">` + IC('plus', 'ico-sm') + `</button></div>
-    <div class="cl-paneel" id="cl-paneel" style="display:none"></div>
-    <div class="startpg" id="startpg-rij"><span class="startpg-l">` + IC('globe', 'ico-sm') + `<span>Start op</span></span><input id="flow-startUrl" class="wt-num" placeholder="adres van stap 1 (https://…)" title="Elke ronde begint op deze pagina. ParseLab wacht tot hij helemaal geladen is."><button class="mini" id="flow-startUrl-hier" title="Deze pagina">` + IC('target', 'ico-sm') + `</button></div>
-    <div class="fc" id="wt-flow"></div>
-    <div id="flow-steps"></div>
-    </div>
-    <section class="kaart" id="resultaat-kaart">
-      <div class="kaartkop">` + IC('download', 'ico-sm') + `<b>Resultaat</b><span class="hint">wat ParseLab heeft uitgelezen</span></div>
+    </details>
+    <details class="kaart" id="resultaat-kaart"><summary>` + IC('download', 'ico-sm') + `<b>Resultaat</b><span class="hint">wat ParseLab heeft uitgelezen</span></summary>
       <div class="knoprij"><button class="wt-btn" id="flow-zipalles" title="Alle PDF's en screenshots van de laatste ronde, met een map per uniek nummer" disabled>` + IC('folder', 'ico-sm') + `<span>Alles als ZIP</span></button></div>
       <label class="instelrij"><span>Eerste screenshot overslaan</span><input type="checkbox" id="zip-eerste" checked></label>
       <label class="instelrij"><span>Witte/lege screenshots overslaan</span><input type="checkbox" id="zip-wit" checked></label>
@@ -6616,7 +6781,7 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
         <h4>Uitgelezen</h4>
         <div class="wt-pre" id="flow-result">Nog niets uitgelezen.</div>
       </details>
-    </section>
+    </details>
     <details class="kaart instel" id="wt-instel"><summary>` + IC('gear', 'ico-sm') + `<b>Instellingen</b></summary>
       <h5>Bestanden</h5>
       <div class="instelrij"><span>Map in Downloads</span><input id="flow-folder" class="wt-num" value="ParseLab"></div>
@@ -6639,6 +6804,14 @@ html.wt-maskeer input[type="password"] { filter: blur(8px) !important; }
       <div class="hint">De taak wordt vanzelf bewaard. Een taak bevat alleen de stappen; je lijst blijft op deze computer.</div>
     </details>
     </div></div>
+    <div class="wt-voet" id="wt-voet">
+      <div class="stapbalk" id="stap-balk" style="display:none"></div>
+      <div class="wt-prog" id="flow-progress" style="display:none"></div>
+      <div class="voet-status"><div class="wt-sum" id="wt-samenvatting">Nog geen stappen.</div><button class="wt-linkje" id="wt-startopties-link" title="Hoe vaak, welke regels, tempo, startpagina">Startinstellingen</button></div>
+      <div class="wt-phases" id="wt-phases" hidden></div>
+      <div class="voet-knoppen"><button class="wt-btn alt" id="wt-test" title="Eén regel, stap voor stap: je ziet elke stap voordat hij gebeurt">Test 1 regel</button><span class="start-split"><button class="wt-btn run" id="flow-run">` + IC('play') + ` <span data-i18n="start">Start</span></button><button class="wt-btn run pijl" id="wt-startmenu-knop" title="Meer startopties" aria-label="Meer startopties" aria-haspopup="menu" aria-expanded="false">` + IC('up', 'ico-sm') + `</button></span><button class="wt-btn alt" id="flow-pause" disabled>` + IC('pause') + ` <span data-i18n="pause">Pauze</span></button><button class="wt-btn alt" id="flow-stop" disabled>` + IC('stop') + ` <span data-i18n="stop">Stop</span></button></div>
+      <div class="wt-menu omhoog" id="wt-startmenu" role="menu" hidden><button role="menuitem" data-modus="alles">Alles automatisch</button><button role="menuitem" data-modus="test5">Test: eerste 5 regels, daarna vragen</button><button role="menuitem" data-modus="stap5">Eerste 5 regels stap voor stap</button><button role="menuitem" data-modus="stap1">Eén regel stap voor stap</button><hr><button role="menuitem" data-meer="starten">Startinstellingen…</button></div>
+    </div>
     <div class="wt-groot" id="wt-groot" style="display:none"></div>
     <div class="wt-verborgen" hidden style="display:none">
       <button id="flow-add"></button><button id="flow-check"></button><button id="flow-save"></button><button id="flow-scan"></button>
