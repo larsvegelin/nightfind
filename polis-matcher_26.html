@@ -152,6 +152,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
   .stat.verschil .lbl { color: #6b5c00; }
   .stat.fout { background: var(--fout-bg); border-color: var(--fout-rand); }
   .stat.fout .num { color: var(--fout-tekst); }
+  .stat.goed { border-color: var(--dwa-accent); }
+  .stat.goed .num { color: var(--dwa-accent); }
   .blokgrid { display: grid; grid-template-columns: 1fr; gap: 18px; }
   details.blok { border: 1px solid var(--rand); border-radius: 12px; overflow: hidden; }
   details.blok > summary {
@@ -246,7 +248,8 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     <div class="summary">
       <div class="stat"><div class="num" id="numTotaal">0</div><div class="lbl">Nieuwe polissen gecontroleerd</div></div>
       <div class="stat gelijk"><div class="num" id="numMatch">0</div><div class="lbl">Wel bij oude polissen gevonden</div></div>
-      <div class="stat fout"><div class="num" id="numGeenMatch">0</div><div class="lbl">Ingevoerd, maar al geroyeerd</div></div>
+      <div class="stat fout"><div class="num" id="numGeenMatch">0</div><div class="lbl">Ingevoerd, polisnr fout / verboden mij</div></div>
+      <div class="stat goed"><div class="num" id="numVervangen">0</div><div class="lbl">Oude lijn geroyeerd, nieuwe lijn erin (goed)</div></div>
       <div class="stat verschil"><div class="num" id="numVerschil">0</div><div class="lbl">Foute premie</div></div>
       <div class="stat"><div class="num" id="numGelijk">0</div><div class="lbl">Premie komt overeen</div></div>
       <div class="stat"><div class="num" id="numRest">0</div><div class="lbl">Nog niet in de wacht</div></div>
@@ -254,7 +257,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
 
     <div class="blokgrid">
     <details class="blok geenmatch" open>
-      <summary><span id="kopGeenMatch">Polis is ingevoerd, maar al geroyeerd / polisnr niet goed overgenomen</span><button type="button" class="dlbtn" id="dlGeenMatch">CSV downloaden</button></summary>
+      <summary><span id="kopGeenMatch">Ingevoerd, niet bij de oude polissen gevonden</span><button type="button" class="dlbtn" id="dlGeenMatch">CSV downloaden</button></summary>
       <div class="tablewrap"><table>
         <thead><tr>
           <th>#</th><th>Agent</th><th>Rel.nr</th><th>Naam</th>
@@ -921,12 +924,19 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       var verschilF = metFilter(verschil, vlDatum);
       var gelijkF = metFilter(gelijk, vlDatum);
       var geenMatchF = metFilter(geenMatch, eigen);
+      // Oude lijn al geroyeerd en de nieuwe lijn staat erin: dat is goed, dus onderaan.
+      geenMatchF = geenMatchF.filter(function (r) { return r.sub !== "royement"; })
+        .concat(geenMatchF.filter(function (r) { return r.sub === "royement"; }));
       var restF = metFilter(rest, eigen);
       laatsteF = { verschil: verschilF, gelijk: gelijkF, geenMatch: geenMatchF, rest: restF };
+      var nVerb = geenMatchF.filter(function (r) { return r.sub === "verboden"; }).length;
+      var nPf = geenMatchF.filter(function (r) { return r.sub === "polisnrfout"; }).length;
+      var nRoy = geenMatchF.filter(function (r) { return r.sub === "royement"; }).length;
 
       $("numTotaal").textContent = verschilF.length + gelijkF.length + geenMatchF.length;
       $("numMatch").textContent = verschilF.length + gelijkF.length;
-      $("numGeenMatch").textContent = geenMatchF.length;
+      $("numGeenMatch").textContent = nVerb + nPf;
+      $("numVervangen").textContent = nRoy;
       $("numGelijk").textContent = gelijkF.length;
       $("numVerschil").textContent = verschilF.length;
       $("numRest").textContent = restF.length;
@@ -944,15 +954,12 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
       }).join("") || "<tr><td colspan='13'>Geen — alle gematchte premies zijn goed.</td></tr>";
 
       var extra = oversluitingUit ? " (" + oversluitingUit + " interne oversluiting" + (oversluitingUit === 1 ? "" : "en") + " uitgesloten)" : "";
-      var nVerb = geenMatchF.filter(function (r) { return r.sub === "verboden"; }).length;
-      var nPf = geenMatchF.filter(function (r) { return r.sub === "polisnrfout"; }).length;
-      var nRoy = geenMatchF.filter(function (r) { return r.sub === "royement"; }).length;
-      $("kopGeenMatch").textContent = "✗ Polis is ingevoerd, maar al geroyeerd / polisnr niet goed overgenomen — " + geenMatchF.length +
-        " regel(s) (" + nVerb + " verboden mij · " + nPf + " polisnr fout · " + nRoy + " loopt niet meer)";
+      $("kopGeenMatch").textContent = (nVerb + nPf ? "✗ " : "✓ ") + "Ingevoerd, niet bij de oude polissen gevonden — " + geenMatchF.length +
+        " regel(s) (" + nVerb + " verboden mij · " + nPf + " polisnr fout · " + nRoy + " oude lijn geroyeerd, nieuwe lijn erin = goed)";
       var SUB_BADGE = {
         verboden: "<span class='badge geenmatch'>verboden mij meegenomen</span>",
         polisnrfout: "<span class='badge verschil'>polisnr niet goed overgenomen / polis was al op nieuwste lijn</span>",
-        royement: "<span class='badge royement'>polis loopt niet meer</span>"
+        royement: "<span class='badge gelijk'>goed · oude lijn geroyeerd, nieuwe lijn erin</span>"
       };
       $("tbGeenMatch").innerHTML = geenMatchF.map(function (r, i) {
         return "<tr><td>" + (i + 1) + "</td><td class='mono'>" + esc(r.agent) + "</td><td class='mono'>" + esc(r.relnr) + "</td><td>" + esc(r.naam) +
@@ -1103,7 +1110,7 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     function koppelDownload(knopId, handler) {
       $(knopId).onclick = function (e) { e.preventDefault(); e.stopPropagation(); handler(); };
     }
-    var SUB_TEKST = { verboden: "verboden mij meegenomen", polisnrfout: "polisnr niet goed overgenomen / polis was al op nieuwste lijn", royement: "polis loopt niet meer" };
+    var SUB_TEKST = { verboden: "verboden mij meegenomen", polisnrfout: "polisnr niet goed overgenomen / polis was al op nieuwste lijn", royement: "goed: oude lijn geroyeerd, nieuwe lijn erin" };
     koppelDownload("dlVerschil", function () {
       downloadCsv("foute-premie.csv",
         ["rel.nr", "naam", "branche", "polisnr nieuw", "polisnr oud", "hoofdvervaldatum", "nieuw bedrag", "oud bedrag", "verschil", "afwijking %", "provisie", "soort relatie", "product", "moet worden"],
@@ -1237,12 +1244,14 @@ var o=[];var l=Array.isArray(e);for(f=n.s.c;f<=n.e.c;++f)s[f]=ya(f);for(var c=n.
     var lines = [];
     lines.push("DWA PREMIECONTROLE");
     lines.push("Nieuwe polissen: " + vlRows.length + " | Premie komt overeen: " + gelijk.length + " | Foute premie: " + verschil.length +
-      " | Ingevoerd maar al geroyeerd: " + geenMatch.length + " | Nog niet in de wacht: " + rest.length +
+      " | Ingevoerd, polisnr fout / verboden mij: " + geenMatch.filter(function (r) { return r.sub !== "royement"; }).length +
+      " | Oude lijn geroyeerd, nieuwe lijn erin (goed): " + geenMatch.filter(function (r) { return r.sub === "royement"; }).length +
+      " | Nog niet in de wacht: " + rest.length +
       (oversluitingUit ? " | Interne oversluitingen uitgesloten: " + oversluitingUit : ""));
     lines.push("");
-    lines.push("== POLIS IS INGEVOERD, MAAR AL GEROYEERD / POLISNR NIET GOED OVERGENOMEN ==");
+    lines.push("== INGEVOERD, NIET BIJ DE OUDE POLISSEN GEVONDEN ==");
     lines.push("agent\trel.nr\tnaam\tpolisnr nieuw\thoofdvervaldatum\tnieuw bedrag\tprovisie\tstatus\tproduct");
-    var SUB = { verboden: "verboden mij meegenomen", polisnrfout: "polisnr niet goed overgenomen / polis was al op nieuwste lijn", royement: "polis loopt niet meer" };
+    var SUB = { verboden: "verboden mij meegenomen", polisnrfout: "polisnr niet goed overgenomen / polis was al op nieuwste lijn", royement: "goed: oude lijn geroyeerd, nieuwe lijn erin" };
     geenMatch.forEach(function (r) { lines.push([r.agent, r.relnr, r.naam, r.polis, r.datum.toon, r.bedragTekst, r.provisieTekst, SUB[r.sub], r.product].join("\t")); });
     lines.push("");
     lines.push("== FOUTE PREMIE ==");
