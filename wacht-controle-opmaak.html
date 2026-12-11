@@ -8,6 +8,7 @@
     :root{--groen:#00441D;--groen-donker:#002f14;--geel:#FFC000;--wit:#fff;--rand:#b3d4bf;
       --rood:#c62828;--rood-bg:#fdecea;--blauw:#1565c0;--blauw-bg:#e3effc;--ok:#2e7d32;--grijs:#666;}
     *{box-sizing:border-box;margin:0;padding:0;}
+    [hidden]{display:none!important;}
     body{font-family:'Segoe UI',Arial,sans-serif;background:#f8f8f8;color:var(--groen);min-height:100vh;}
     header{background:linear-gradient(135deg,var(--groen) 0%,var(--groen-donker) 100%);color:#fff;padding:18px 32px;display:flex;align-items:center;gap:14px;box-shadow:0 2px 8px rgba(0,0,0,.15);}
     header .logo{width:38px;height:38px;background:var(--geel);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:bold;color:var(--groen);flex:none;}
@@ -43,7 +44,21 @@
     .stat .label{font-size:.75rem;color:var(--grijs);}
     .stat.rood .getal{color:var(--rood);} .stat.groen .getal{color:var(--ok);} .stat.grijs .getal{color:var(--grijs);}
 
-    .acties{display:flex;justify-content:flex-end;margin-bottom:14px;}
+    .acties{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;margin-left:auto;}
+    .modus-balk{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px;}
+    .modus-label{font-size:.85rem;font-weight:700;}
+    .product-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;}
+    .prod-chip{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--rand);border-radius:18px;padding:6px 12px;font:inherit;font-size:.8rem;font-weight:600;color:var(--groen);cursor:pointer;}
+    .prod-chip:hover{border-color:var(--groen);}
+    .prod-chip.actief{background:var(--groen);border-color:var(--groen);color:#fff;}
+    .prod-chip .aantal{font-size:.72rem;font-weight:700;border-radius:10px;padding:1px 7px;background:#f9d0d0;color:var(--rood);}
+    .prod-chip .aantal.nul{background:#e3f3e5;color:var(--ok);}
+    .prod-chip.actief .aantal{background:rgba(255,255,255,.2);color:#fff;}
+    .klant-regel{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;}
+    .lijst-wrap{max-height:360px;overflow:auto;border:1px solid #eee;border-radius:8px;}
+    .lijst-wrap th{position:sticky;top:0;background:#fff;}
+    tr.klikbaar{cursor:pointer;} tr.klikbaar:hover td{background:#f4f8f5;}
+    .lijst-kop{font-size:.82rem;font-weight:700;margin:18px 0 6px;}
 
     details.blok{background:#fff;border:1px solid var(--rand);border-radius:10px;margin-bottom:14px;}
     details.blok>summary{cursor:pointer;padding:11px 16px;font-weight:700;font-size:.88rem;list-style:none;display:flex;align-items:center;gap:8px;}
@@ -190,12 +205,23 @@
   <section id="resultaat" hidden>
     <div id="waarschuwingen"></div>
     <div class="stats" id="stats"></div>
-    <div class="acties"><button class="knop-haal" type="button" id="knop-download">⬇ Download foutenverslag</button></div>
+    <div class="modus-balk">
+      <span class="modus-label">Controleer per</span>
+      <div class="toggle" id="modus-toggle">
+        <button type="button" data-modus="relatie">Relatie</button>
+        <button type="button" data-modus="product">Product</button>
+      </div>
+      <div class="acties">
+        <button class="knop-licht" type="button" id="knop-download-product" hidden></button>
+        <button class="knop-haal" type="button" id="knop-download">⬇ Download foutenverslag</button>
+      </div>
+    </div>
+    <div class="product-tabs" id="product-tabs" hidden></div>
 
     <details class="blok" id="kolom-fouten-blok" open>
-      <summary>Foutcategorieën per kolom</summary>
+      <summary id="kolom-fouten-kop">Foutcategorieën per kolom</summary>
       <div class="blok-inhoud">
-        <div class="blok-uitleg">Klik op een kolom om alleen de klanten met een afwijking in die kolom te tonen. Rood = fout, blauw = toegestaan/informatief.</div>
+        <div class="blok-uitleg">Klik op een kolom om alleen de afwijkingen in die kolom te tonen. Rood = fout, blauw = toegestaan/informatief.</div>
         <div id="kolom-fouten-sectie"></div>
       </div>
     </details>
@@ -547,6 +573,9 @@ function premieInfo(cr,rr){
 // ================================================================
 let metFouten=[],schoon=[],geenMatch=[],totaalCsv=0,gekoppeld=0,waarschuwingen=[];
 let huidigKlant=0,huidigePolis=0,weergave='fouten',kfFilter=null;
+// Productmodus: per product door de polissen lopen in plaats van per relatie
+let modus=(()=>{try{return localStorage.getItem('wacht_modus')==='product'?'product':'relatie';}catch(e){return 'relatie';}})();
+let gekozenProduct=null,huidigItem=0;
 
 function vergelijkKolom(lijst,i,kolNaam,csvV,roconV,vul){
   const kl=kolNaam.toLowerCase();
@@ -729,7 +758,7 @@ function controleer(){
 
   metFouten=[];schoon=[];
   klantMap.forEach(k=>(k.polissen.some(p=>p.heeftFout)?metFouten:schoon).push(k));
-  huidigKlant=0;kfFilter=null;weergave='fouten';
+  huidigKlant=0;kfFilter=null;weergave='fouten';huidigItem=0;
   huidigePolis=metFouten.length?eersteMatchPolis(metFouten[0]):0;
   renderResultaat();
 }
@@ -758,7 +787,8 @@ function renderResultaat(){
     stat(gekoppeld,'gekoppeld aan ROCON','')+
     stat(geenMatch.length,'niet gevonden in ROCON',geenMatch.length?'grijs':'')+
     stat(metFouten.length,'klanten met fouten',metFouten.length?'rood':'groen')+
-    stat(schoon.length,'klanten zonder fouten','groen');
+    stat(schoon.length,'klanten zonder fouten','groen')+
+    stat(allePolissen().filter(x=>x.p.heeftFout).length,'polissen met fouten',metFouten.length?'rood':'groen');
 
   $('geen-match-kop').textContent='Niet gevonden in ROCON ('+geenMatch.length+')';
   $('geen-match-blok').hidden=!geenMatch.length;
@@ -774,16 +804,68 @@ function renderResultaat(){
      schoon.map(k=>'<tr><td>'+esc(k.relatienr)+'</td><td>'+esc(k.naam)+'</td><td>'+k.polissen.map(p=>esc(p.polisNr+' ('+p.product+')')).join(', ')+'</td></tr>').join('')+
      '</table></div>':'<div class="blok-uitleg">Geen.</div>';
 
+  renderModus();
   renderKolomFouten();
-  renderKlant();
+  renderLijst();
 }
+
+// ---- Productmodus ----
+const prodSleutel=p=>(p.product||'').trim()||'(geen product)';
+function allePolissen(){return metFouten.concat(schoon).flatMap(k=>k.polissen.map(p=>({k,p})));}
+function heeftAfwijking(p){return kfFilter?p.vergelijkingen.some(v=>v.kolom===kfFilter&&v.type!=='ok'):p.heeftFout;}
+function productLijst(){
+  return allePolissen()
+    .filter(({p})=>(!gekozenProduct||prodSleutel(p)===gekozenProduct)&&heeftAfwijking(p))
+    .sort((a,b)=>prodSleutel(a.p).localeCompare(prodSleutel(b.p))||a.k.naam.localeCompare(b.k.naam)||a.p.polisNr.localeCompare(b.p.polisNr));
+}
+function productStats(){
+  const m=new Map();
+  allePolissen().forEach(({p})=>{
+    const s=prodSleutel(p),o=m.get(s)||{naam:s,totaal:0,fout:0};
+    o.totaal++;if(p.heeftFout)o.fout++;
+    m.set(s,o);
+  });
+  return [...m.values()].sort((a,b)=>b.fout-a.fout||b.totaal-a.totaal||a.naam.localeCompare(b.naam));
+}
+function renderModus(){
+  document.querySelectorAll('#modus-toggle [data-modus]').forEach(b=>b.classList.toggle('actief',b.dataset.modus===modus));
+  $('product-tabs').hidden=modus!=='product';
+  $('schoon-blok').hidden=modus==='product';
+  const st=productStats();
+  if(gekozenProduct&&!st.some(s=>s.naam===gekozenProduct))gekozenProduct=null;
+  const kd=$('knop-download-product');
+  kd.hidden=!(modus==='product'&&gekozenProduct);
+  kd.textContent='⬇ Foutenverslag '+(gekozenProduct||'');
+  if(modus!=='product')return;
+  const alleFout=st.reduce((n,s)=>n+s.fout,0),alleTot=st.reduce((n,s)=>n+s.totaal,0);
+  const chip=(naam,fout,tot,actief,waarde)=>'<button type="button" class="prod-chip'+(actief?' actief':'')+'" data-product="'+esc(waarde)+'" title="'+fout+' van '+tot+' polissen met fouten">'+
+    esc(naam)+'<span class="aantal'+(fout?'':' nul')+'">'+fout+' / '+tot+'</span></button>';
+  $('product-tabs').innerHTML=chip('Alle producten',alleFout,alleTot,!gekozenProduct,'')+
+    st.map(s=>chip(s.naam,s.fout,s.totaal,gekozenProduct===s.naam,s.naam)).join('');
+}
+$('product-tabs').addEventListener('click',e=>{
+  const b=e.target.closest('[data-product]');if(!b)return;
+  gekozenProduct=b.dataset.product||null;huidigItem=0;
+  renderModus();renderKolomFouten();renderLijst();
+});
+$('modus-toggle').addEventListener('click',e=>{
+  const b=e.target.closest('[data-modus]');if(!b||b.dataset.modus===modus)return;
+  modus=b.dataset.modus;huidigItem=0;
+  try{localStorage.setItem('wacht_modus',modus);}catch(err){}
+  renderModus();renderKolomFouten();renderLijst();
+});
+function renderLijst(){if(modus==='product')renderProduct();else renderKlant();}
 
 function renderKolomFouten(){
   const fouten=new Map(),tols=new Map();
-  metFouten.forEach(k=>k.polissen.forEach(p=>p.vergelijkingen.forEach(v=>{
+  const bron=modus==='product'
+    ?allePolissen().filter(({p})=>!gekozenProduct||prodSleutel(p)===gekozenProduct).map(x=>x.p)
+    :metFouten.flatMap(k=>k.polissen);
+  $('kolom-fouten-kop').textContent='Foutcategorieën per kolom'+(modus==='product'?' — '+(gekozenProduct||'alle producten'):'');
+  bron.forEach(p=>p.vergelijkingen.forEach(v=>{
     if(v.type==='fout')fouten.set(v.kolom,(fouten.get(v.kolom)||0)+1);
     else if(v.type==='tolerantie')tols.set(v.kolom,(tols.get(v.kolom)||0)+1);
-  })));
+  }));
   const kols=[...new Set([...fouten.keys(),...tols.keys()])]
     .sort((a,b)=>(fouten.get(b)||0)-(fouten.get(a)||0)||(tols.get(b)||0)-(tols.get(a)||0)||a.localeCompare(b));
   $('kolom-fouten-sectie').innerHTML=kols.length
@@ -799,12 +881,110 @@ $('kolom-fouten-sectie').addEventListener('click',e=>{const b=e.target.closest('
 
 function toggleKolomFilter(kol){
   kfFilter=(kfFilter===kol)?null:kol;
-  huidigKlant=0;
+  huidigKlant=0;huidigItem=0;
   const l=actieveLijst();
   huidigePolis=l.length?eersteMatchPolis(l[0]):0;
   renderKolomFouten();
-  renderKlant();
+  renderLijst();
   $('fouten-kop').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function navigeerItem(d){
+  const l=productLijst();
+  huidigItem=Math.max(0,Math.min(l.length-1,huidigItem+d));
+  renderProduct();
+}
+function gaNaarItem(i){huidigItem=i;renderProduct();$('fouten-kop').scrollIntoView({behavior:'smooth',block:'start'});}
+
+// Vanuit de productweergave naar dezelfde polis in de relatieweergave
+function openKlant(relatienr,polisNr){
+  let l=actieveLijst(),ki=l.findIndex(k=>k.relatienr===relatienr);
+  if(ki<0&&kfFilter){kfFilter=null;l=actieveLijst();ki=l.findIndex(k=>k.relatienr===relatienr);}
+  if(ki<0)return;
+  modus='relatie';
+  try{localStorage.setItem('wacht_modus',modus);}catch(e){}
+  huidigKlant=ki;
+  huidigePolis=Math.max(0,l[ki].polissen.findIndex(p=>p.polisNr===polisNr));
+  renderModus();renderKolomFouten();renderKlant();
+  $('fouten-kop').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function polisBody(p){
+  const n=t=>p.vergelijkingen.filter(v=>v.type===t).length;
+  const zichtbaar=p.vergelijkingen.filter(v=>weergave==='alles'||v.type!=='ok');
+  let h='<div class="badges-rij"><div class="badges">'+
+      '<span class="badge rood">'+n('fout')+' fouten</span>'+
+      '<span class="badge blauw">'+n('tolerantie')+' toegestaan</span>'+
+      '<span class="badge grijs">'+n('ok')+' gelijk</span></div>'+
+      '<div class="toggle"><button class="'+(weergave==='fouten'?'actief':'')+'" onclick="zetWeergave(\'fouten\')">Fouten</button>'+
+      '<button class="'+(weergave==='alles'?'actief':'')+'" onclick="zetWeergave(\'alles\')">Alles</button></div>'+
+    '</div>';
+  if(!zichtbaar.length)return h+'<div class="leeg">Geen afwijkingen op deze polis.</div>';
+  h+='<div class="tabel-wrap"><table class="verg"><tr><th>Kolom</th><th>CSV</th><th>ROCON</th><th style="width:34%">Status</th></tr>';
+  zichtbaar.forEach(v=>{
+    const kf=kfFilter&&v.kolom===kfFilter&&v.type!=='ok';
+    const ico=v.type==='ok'?'✓':v.type==='fout'?'✗':'ℹ';
+    h+='<tr class="'+v.type+'"'+(kf?' data-kf-match="1" style="outline:2px solid #FFC000"':'')+'>'+
+      '<td class="kol">'+esc(v.letter)+' &ndash; '+esc(v.kolom)+'</td>'+
+      '<td>'+esc(v.csvWaarde)+(v.bron?'<span class="bron-tag">'+esc(v.bron)+'</span>':'')+'</td><td>'+esc(v.roconWaarde)+'</td>'+
+      '<td><span class="ico '+v.type+'">'+ico+'</span>'+(v.melding?'<span class="melding">'+esc(v.melding)+'</span>':'')+'</td></tr>';
+  });
+  return h+'</table></div>';
+}
+
+function filterKop(tekst,aantal){
+  $('fouten-kop').innerHTML=esc(tekst)+(kfFilter?' met afwijking in “'+esc(kfFilter)+'”':'')+' ('+aantal+')'+
+    (kfFilter?' <button type="button" class="filter-chip" id="filter-wis">✕ filter wissen</button>':'');
+  const wis=$('filter-wis');if(wis)wis.onclick=()=>toggleKolomFilter(kfFilter);
+}
+function scrollNaarFilterRij(el){
+  if(!kfFilter)return;
+  const m=el.querySelector('tr[data-kf-match]');
+  if(m)setTimeout(()=>m.scrollIntoView({behavior:'smooth',block:'center'}),50);
+}
+
+function renderProduct(){
+  const el=$('fouten-sectie');
+  const lijst=productLijst();
+  const titel=gekozenProduct||'alle producten';
+  filterKop((kfFilter?'Polissen':'Polissen met fouten')+' — '+titel,lijst.length);
+  if(!lijst.length){
+    el.innerHTML='<div class="leeg">'+(kfFilter?'Geen polissen van '+esc(titel)+' met een afwijking in deze kolom.':'Geen polissen met fouten voor '+esc(titel)+'. 🎉')+'</div>';
+    return;
+  }
+  huidigItem=Math.min(huidigItem,lijst.length-1);
+  const {k,p}=lijst[huidigItem];
+  const inRelatielijst=metFouten.includes(k);
+  let h='<div class="klant-kaart">'+
+    '<div class="klant-nav">'+
+      '<button class="knop-nav" onclick="navigeerItem(-1)"'+(huidigItem===0?' disabled':'')+'>&#x2190; Vorige polis</button>'+
+      '<div class="nav-midden"><div class="nav-titel">'+esc(p.polisNr)+' &mdash; '+esc(p.product)+'</div>'+
+      '<div class="nav-sub">Polis '+(huidigItem+1)+' van '+lijst.length+' &nbsp;&bull;&nbsp; '+esc(titel)+'</div></div>'+
+      '<button class="knop-nav" onclick="navigeerItem(1)"'+(huidigItem>=lijst.length-1?' disabled':'')+'>Volgende polis &#x2192;</button>'+
+    '</div>'+
+    '<div class="polis-nav"><span></span><div class="nav-midden klant-regel"><span class="nav-titel">'+esc(k.naam)+'</span>'+
+      '<span class="nav-sub">'+esc(k.relatienr)+' &nbsp;&bull;&nbsp; '+k.polissen.length+' polis(sen)</span></div>'+
+      (inRelatielijst?'<button class="knop-nav" type="button" id="open-klant">Bekijk klant &#x2192;</button>':'<span></span>')+
+    '</div>'+
+    '<div class="polis-body">'+polisBody(p)+renderPremie(k,k.polissen.indexOf(p))+
+      '<div class="lijst-kop">'+(kfFilter?'Polissen met afwijking in “'+esc(kfFilter)+'”':'Polissen met fouten')+' — '+esc(titel)+' (klik om erheen te gaan)</div>'+
+      '<div class="lijst-wrap"><table class="eenvoudige-tabel" id="product-lijst"><tr><th>#</th><th>Polis</th>'+(gekozenProduct?'':'<th>Product</th>')+
+        '<th>Klant</th><th>Fouten</th><th>Kolommen met afwijking</th></tr>'+
+      lijst.map((x,i)=>{
+        const af=x.p.vergelijkingen.filter(v=>v.type==='fout');
+        const kols=[...new Set((af.length?af:x.p.vergelijkingen.filter(v=>v.type!=='ok')).map(v=>v.kolom))];
+        return '<tr class="klikbaar'+(i===huidigItem?' huidig':'')+'" data-item="'+i+'"><td>'+(i+1)+'</td><td>'+esc(x.p.polisNr)+'</td>'+
+          (gekozenProduct?'':'<td>'+esc(x.p.product)+'</td>')+'<td>'+esc(x.k.naam)+'</td><td>'+af.length+'</td>'+
+          '<td>'+esc(kols.slice(0,4).join(', ')+(kols.length>4?' …':''))+'</td></tr>';
+      }).join('')+
+      '</table></div>'+
+    '</div></div>';
+  el.innerHTML=h;
+  const ok=$('open-klant');if(ok)ok.onclick=()=>openKlant(k.relatienr,p.polisNr);
+  $('product-lijst').onclick=e=>{const r=e.target.closest('[data-item]');if(r)gaNaarItem(+r.dataset.item);};
+  const huidigeRij=el.querySelector('#product-lijst tr.huidig');
+  if(huidigeRij)huidigeRij.scrollIntoView({block:'nearest'});
+  scrollNaarFilterRij(el);
 }
 
 function navigeerKlant(d){
@@ -818,15 +998,12 @@ function navigeerPolis(d){
   huidigePolis=Math.max(0,Math.min(k.polissen.length-1,huidigePolis+d));
   renderKlant();
 }
-function zetWeergave(w){weergave=w;renderKlant();}
+function zetWeergave(w){weergave=w;renderLijst();}
 
 function renderKlant(){
   const el=$('fouten-sectie');
   const lijst=actieveLijst();
-  $('fouten-kop').innerHTML=(kfFilter
-    ?'Klanten met afwijking in “'+esc(kfFilter)+'” ('+lijst.length+') <button type="button" class="filter-chip" id="filter-wis">✕ filter wissen</button>'
-    :'Klanten met fouten ('+lijst.length+')');
-  const wis=$('filter-wis');if(wis)wis.onclick=()=>toggleKolomFilter(kfFilter);
+  filterKop(kfFilter?'Klanten':'Klanten met fouten',lijst.length);
   if(!lijst.length){
     el.innerHTML='<div class="leeg">'+(gekoppeld?'Geen klanten met fouten. 🎉':'Er zijn geen polissen gekoppeld; controleer of kolom D in beide bestanden dezelfde polisnummers bevat.')+'</div>';
     return;
@@ -835,8 +1012,6 @@ function renderKlant(){
   const k=lijst[huidigKlant];
   huidigePolis=Math.min(huidigePolis,k.polissen.length-1);
   const p=k.polissen[huidigePolis];
-  const n=t=>p.vergelijkingen.filter(v=>v.type===t).length;
-  const zichtbaar=p.vergelijkingen.filter(v=>weergave==='alles'||v.type!=='ok');
 
   let h='<div class="klant-kaart">'+
     '<div class="klant-nav">'+
@@ -851,38 +1026,12 @@ function renderKlant(){
       '<div class="nav-sub">Polis '+(huidigePolis+1)+' van '+k.polissen.length+'</div></div>'+
       '<button class="knop-nav" onclick="navigeerPolis(1)"'+(huidigePolis>=k.polissen.length-1?' disabled':'')+'>Volgende polis &#x2192;</button>'+
     '</div>'+
-    '<div class="polis-body">'+
-      '<div class="badges-rij"><div class="badges">'+
-        '<span class="badge rood">'+n('fout')+' fouten</span>'+
-        '<span class="badge blauw">'+n('tolerantie')+' toegestaan</span>'+
-        '<span class="badge grijs">'+n('ok')+' gelijk</span></div>'+
-        '<div class="toggle"><button class="'+(weergave==='fouten'?'actief':'')+'" onclick="zetWeergave(\'fouten\')">Fouten</button>'+
-        '<button class="'+(weergave==='alles'?'actief':'')+'" onclick="zetWeergave(\'alles\')">Alles</button></div>'+
-      '</div>';
-
-  if(!zichtbaar.length){
-    h+='<div class="leeg">Geen afwijkingen op deze polis.</div>';
-  }else{
-    h+='<div class="tabel-wrap"><table class="verg"><tr><th>Kolom</th><th>CSV</th><th>ROCON</th><th style="width:34%">Status</th></tr>';
-    zichtbaar.forEach(v=>{
-      const kf=kfFilter&&v.kolom===kfFilter&&v.type!=='ok';
-      const ico=v.type==='ok'?'✓':v.type==='fout'?'✗':'ℹ';
-      h+='<tr class="'+v.type+'"'+(kf?' data-kf-match="1" style="outline:2px solid #FFC000"':'')+'>'+
-        '<td class="kol">'+esc(v.letter)+' &ndash; '+esc(v.kolom)+'</td>'+
-        '<td>'+esc(v.csvWaarde)+(v.bron?'<span class="bron-tag">'+esc(v.bron)+'</span>':'')+'</td><td>'+esc(v.roconWaarde)+'</td>'+
-        '<td><span class="ico '+v.type+'">'+ico+'</span>'+(v.melding?'<span class="melding">'+esc(v.melding)+'</span>':'')+'</td></tr>';
-    });
-    h+='</table></div>';
-  }
-  h+=renderPremie(k)+'</div></div>';
+    '<div class="polis-body">'+polisBody(p)+renderPremie(k,huidigePolis)+'</div></div>';
   el.innerHTML=h;
-  if(kfFilter){
-    const m=el.querySelector('tr[data-kf-match]');
-    if(m)setTimeout(()=>m.scrollIntoView({behavior:'smooth',block:'center'}),50);
-  }
+  scrollNaarFilterRij(el);
 }
 
-function renderPremie(k){
+function renderPremie(k,actief){
   const rijen=k.polissen.map((p,i)=>({p,i,pr:p.premie})).filter(x=>x.pr);
   if(!rijen.length)return '';
   const tl=t=>t?(TERMIJN_LABEL[t]||t+' mnd'):'';
@@ -892,7 +1041,7 @@ function renderPremie(k){
     '<tr><th>Polis</th><th>Product</th><th>Termijn CSV / ROCON</th><th>Incasso CSV</th><th>Incasso ROCON</th><th>Jaarpremie CSV</th><th>Jaarpremie ROCON</th><th>Status</th></tr>';
   rijen.forEach(({p,i,pr})=>{
     totC+=pr.jc||0;totR+=pr.jr||0;
-    h+='<tr'+(i===huidigePolis?' class="huidig"':'')+'><td>'+esc(p.polisNr)+'</td><td>'+esc(p.product)+'</td>'+
+    h+='<tr'+(i===actief?' class="huidig"':'')+'><td>'+esc(p.polisNr)+'</td><td>'+esc(p.product)+'</td>'+
       '<td>'+esc(tl(pr.tc))+' / '+esc(tl(pr.tr))+'</td><td>'+geld(pr.ic)+'</td><td>'+geld(pr.ir)+'</td>'+
       '<td>'+geld(pr.jc)+'</td><td>'+geld(pr.jr)+'</td><td><span class="pst '+pr.status+'">'+label[pr.status]+'</span></td></tr>';
   });
@@ -903,20 +1052,25 @@ function renderPremie(k){
 // ================================================================
 // Foutenverslag
 // ================================================================
-function downloadVerslag(){
+function downloadVerslag(product){
   const regels=[['Relatienummer','Naam','Polisnummer','Product','Kolom','CSV-waarde','ROCON-waarde','Status','Melding']];
-  metFouten.concat(schoon).forEach(k=>k.polissen.forEach(p=>p.vergelijkingen.forEach(v=>{
-    if(v.type==='ok')return;
-    regels.push([k.relatienr,k.naam,p.polisNr,p.product,v.letter+' – '+v.kolom,v.csvWaarde,v.roconWaarde,
-      v.type==='fout'?'Fout':'Toegestaan',v.melding||'']);
-  })));
-  geenMatch.forEach(g=>regels.push([g.relatienr,g.naam,g.polisNr,g.product,'','','','Niet in ROCON','Polisnummer niet gevonden in ROCON']));
+  const hoortErbij=prod=>!product||((prod||'').trim()||'(geen product)')===product;
+  metFouten.concat(schoon).forEach(k=>k.polissen.forEach(p=>{
+    if(!hoortErbij(p.product))return;
+    p.vergelijkingen.forEach(v=>{
+      if(v.type==='ok')return;
+      regels.push([k.relatienr,k.naam,p.polisNr,p.product,v.letter+' – '+v.kolom,v.csvWaarde,v.roconWaarde,
+        v.type==='fout'?'Fout':'Toegestaan',v.melding||'']);
+    });
+  }));
+  geenMatch.forEach(g=>{if(hoortErbij(g.product))regels.push([g.relatienr,g.naam,g.polisNr,g.product,'','','','Niet in ROCON','Polisnummer niet gevonden in ROCON']);});
   const cel=c=>{c=String(c??'');if(/^[=+@]/.test(c))c="'"+c;return /[;"\r\n]/.test(c)?'"'+c.replace(/"/g,'""')+'"':c;};
   const tekst='﻿'+regels.map(r=>r.map(cel).join(';')).join('\r\n');
   const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([tekst],{type:'text/csv;charset=utf-8'}));
   const d=new Date();
-  a.download='foutenverslag_'+d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.csv';
+  a.download='foutenverslag_'+(product?product.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')+'_':'')+
+    d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())+'.csv';
   document.body.appendChild(a);a.click();a.remove();
   setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
@@ -1329,7 +1483,8 @@ $('woning-stop').addEventListener('click',()=>{woningStop=true;});
 $('woning-download').addEventListener('click',downloadAangevuld);
 
 $('knop-controleer').addEventListener('click',controleer);
-$('knop-download').addEventListener('click',downloadVerslag);
+$('knop-download').addEventListener('click',()=>downloadVerslag(null));
+$('knop-download-product').addEventListener('click',()=>downloadVerslag(gekozenProduct));
 </script>
 </body>
 </html>
