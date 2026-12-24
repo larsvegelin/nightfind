@@ -625,6 +625,7 @@ Je krijgt drie resultaten: lijst, KPI's, tellers.
    - welke agentomschrijving geldt.
 
    Zonder `bronregel` is dit niet reproduceerbaar.
+
 2. **Samenvoegen alleen bij opeenvolgende regels**, en hoofdlettergevoelig op de opgeschoonde tekst. Niet-opeenvolgende dubbele regels worden later toch ontdubbeld (op sleutel). Het verschil zit alleen in de tellers en in welk record "het eerste" is.
 3. **Geroyeerd per record, niet per polis** (H7, P28 en P29). Wil je in SQL liever per polis beslissen ("geroyeerd als het eerste record geroyeerd is"), dan wijkt de uitkomst alleen af bij polissen met verschillende redenen per regel. Leg dat dan vast als bewuste afwijking.
 4. **Getoonde relatie van een volmachtpolis = die van het eerste record.** Staat dezelfde volmachtpolis met verschillende relatienummers in VOCOL, dan telt alleen de eerste.
