@@ -1,0 +1,3007 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rekenlogica dubbel lopend</title>
+<meta name="claude:search" content="Technische analyse van een controle op dubbel lopende verzekeringspolissen: welke regels, voorwaarden en berekeningen een dashboard toepast, stap voor stap, om het na te bouwen in SQL. Met tabellen per stap, testgevallen, een stroomschema en twee volledige SQL-scripts (DuckDB en SQL Server) met kopieerknoppen. Ook wel: specificatie, functioneel ontwerp, datamapping.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b0c10,#e8ebf5);--muted:light-dark(#4a5063,#a4abc2);
+--zone:light-dark(#eef2ff,#141a2e);--line:light-dark(#d5dbef,#262e4a);--cobalt:#1240e0;--link:light-dark(#1240e0,#8ea8ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.strip{background:var(--cobalt);color:#fff;padding:28px max(5vw,16px) 24px}
+.strip h1{font:600 clamp(32px,5vw,48px)/1.05 "Space Grotesk",Inter,sans-serif;margin:0 0 10px;letter-spacing:-.01em}
+.strip p{margin:0;max-width:70ch;font-size:17px;color:#e4eaff}
+.rule{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:1px;background:var(--line);border-bottom:1px solid var(--line)}
+.rule div{background:var(--zone);padding:16px max(2vw,16px)}
+.rule b{display:block;font:600 15px/1.3 "Space Grotesk",Inter,sans-serif;margin-bottom:4px}
+.rule span{font-size:15px;color:var(--muted)}
+.rule code{color:var(--ink)}
+nav.scroll{display:flex;gap:6px;padding:10px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;font-size:13px;color:var(--link);text-decoration:none;padding:6px 10px;border:1px solid var(--line);border-radius:999px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--zone);outline:none}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:2}}
+main{max-width:1240px;padding:8px max(5vw,16px) 64px}
+main>p,main>ul,main>ol,main>blockquote{max-width:80ch}
+h2{font:600 clamp(24px,3vw,30px)/1.15 "Space Grotesk",Inter,sans-serif;margin:48px 0 12px;padding-top:16px;border-top:2px solid var(--cobalt)}
+h3{font:600 19px/1.3 "Space Grotesk",Inter,sans-serif;margin:28px 0 8px}
+a{color:var(--link)}
+code{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--zone);padding:1px 4px;border-radius:4px;overflow-wrap:anywhere}
+pre code{background:none;padding:0;overflow-wrap:normal}
+blockquote{margin:16px 0;padding:10px 16px;background:var(--zone);border-left:4px solid var(--cobalt)}
+blockquote p{margin:4px 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:14px;margin:8px 0 16px;min-width:100%}
+th,td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+th{background:var(--zone);font-weight:600}
+.diagram{background:var(--zone);border:1px solid var(--line);padding:12px;margin:16px 0}
+.diagram pre{margin:0;text-align:center}
+.code{position:relative;margin:12px 0}
+.code pre{background:var(--zone);border:1px solid var(--line);padding:14px;margin:0;overflow:auto}
+.code.big pre{max-height:70vh}
+.copy{position:absolute;top:6px;right:6px;z-index:1;font:600 13px Inter,sans-serif;min-height:36px;padding:6px 12px;border:1px solid var(--cobalt);border-radius:6px;background:var(--cobalt);color:#fff;cursor:pointer}
+.copy:focus-visible{outline:3px solid light-dark(#0b0c10,#fff);outline-offset:2px}
+.muted{color:var(--muted)}
+@media(max-width:600px){table{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="strip">
+  <h1>Rekenlogica dubbel lopend</h1>
+  <p>Wat het dashboard <code style="background:rgba(255,255,255,.15);color:#fff">dubbel-lopend-check.html</code> precies berekent, stap voor stap, om de controle in SQL na te bouwen. De referentie-SQL geeft op 8 instellingen exact dezelfde uitkomst als het dashboard.</p>
+</header>
+<section class="rule" aria-label="Kernregel">
+  <div><b>Zoeken</b><span>PROCO Polisnummer (D) = VOCOL <code>Polisnr. oude mij.</code> (U), op een genormaliseerde sleutel</span></div>
+  <div><b>Gevonden = dubbel lopend</b><span>Goed: zelfde relatienummer (PROCO C = VOCOL D). Checken: ander relatienummer</span></div>
+  <div><b>Niet gevonden</b><span>#N/B: loopt niet dubbel</span></div>
+  <div><b>Telt niet mee</b><span>wijzigingsreden 40 t/m 49 (geroyeerd), "onbekend"/"n.v.t." als oud polisnr, regels zonder polisnummer</span></div>
+</section>
+<nav class="scroll" aria-label="Hoofdstukken"><a href="#1-in-één-oogopslag">1. In één oogopslag</a><a href="#2-de-twee-selecties">2. De twee selecties</a><a href="#3-instellingen">3. Instellingen</a><a href="#4-stap-1--opschonen">4. Stap 1 – Opschonen</a><a href="#5-stap-2--vergelijkingssleutel">5. Stap 2 – Vergelijkingssleutel</a><a href="#6-stap-3--vocol-voorbereiden">6. Stap 3 – VOCOL voorbereiden</a><a href="#7-stap-4--proco-voorbereiden">7. Stap 4 – PROCO voorbereiden</a><a href="#8-stap-5--koppelen-en-uitkomst-goed--checken--nb">8. Stap 5 – Koppelen en uitkomst (Goed / Checken / #N/B)</a><a href="#9-stap-6--kantoor-en-agent">9. Stap 6 – Kantoor en agent</a><a href="#10-stap-7--filters-kpis-tellers-en-export">10. Stap 7 – Filters, KPI's, tellers en export</a><a href="#11-datums-lezen">11. Datums lezen</a><a href="#12-testgevallen">12. Testgevallen</a><a href="#13-hoe-dit-is-gecontroleerd">13. Hoe dit is gecontroleerd</a><a href="#14-de-sql-gebruiken">14. De SQL gebruiken</a><a href="#15-randgevallen-en-bewuste-keuzes">15. Randgevallen en bewuste keuzes</a><a href="#16-verschillen-met-de-oorspronkelijke-excel">16. Verschillen met de oorspronkelijke Excel</a><a href="#17-begrippen">17. Begrippen</a><a href="#sql-duckdb">SQL DuckDB</a><a href="#sql-tsql">SQL Server</a></nav>
+<main>
+<p>Dit document beschrijft precies wat het dashboard <code>dubbel-lopend-check.html</code> berekent, met welke voorwaarden en in welke volgorde. Het is bedoeld om de controle in een SQL-omgeving na te bouwen.</p>
+<ul>
+<li><strong>Bron van de waarheid:</strong> de code van het dashboard (versie op branch <code>claude/peaceful-mayer-n0o90y</code>, commit <code>e219709</code>).</li>
+<li><strong>Meegeleverd:</strong><ul>
+<li><a href="#sql-duckdb"><code>sql/01_referentie_duckdb.sql</code></a>: referentie-SQL, per polis getest tegen het dashboard;</li>
+<li><a href="#sql-tsql"><code>sql/02_sqlserver_tsql.sql</code></a>: dezelfde logica voor SQL Server;</li>
+<li><a href="https://github.com/larsvegelin/nightfind/blob/claude/peaceful-mayer-n0o90y/docs/dubbel-lopend/test/"><code>test/</code></a>: testdata en controlescripts.</li>
+</ul>
+</li>
+<li><strong>Status:</strong> de DuckDB-SQL geeft op 8 combinaties van instellingen exact dezelfde uitkomst als het dashboard, kolom voor kolom, per polis (hoofdstuk 13). De T-SQL is daarvan afgeleid; de hulpfuncties zijn los getest, maar het script als geheel is niet op een SQL Server uitgevoerd.</li>
+</ul>
+<h2 id="1-in-één-oogopslag">1. In één oogopslag</h2>
+<p><strong>Doel:</strong> provinciale polissen vinden die nog lopen, terwijl ze al zijn overgezet naar de volmacht. Bij het overzetten krijgt de nieuwe volmachtpolis het oude provinciale polisnummer in het veld <strong>Polisnr. oude mij.</strong> Staat dat nummer nog als actieve polis in de provinciale selectie, dan loopt de polis dubbel.</p>
+<p><strong>De kernregel:</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Zoeken</td>
+<td><code>PROCO.Polisnummer</code> (kolom D) = <code>VOCOL.Polisnr. oude mij.</code> (kolom U)</td>
+</tr>
+<tr>
+<td>Gevonden?</td>
+<td>Ja → <strong>Dubbel lopend = Ja</strong>. Nee → <strong>#N/B</strong> (loopt niet dubbel)</td>
+</tr>
+<tr>
+<td>Controle</td>
+<td>Relatienummer PROCO (kolom C) = relatienummer van de gevonden volmachtpolis (kolom D)? Ja → <strong>Goed</strong>, nee → <strong>Checken</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Dat is de Excel-formule <code>=X.ZOEKEN(PROV!D; VOLMACHT!U; VOLMACHT!D)</code> met <code>=ALS(C2=A2;"Goed";"Checken")</code>, aangevuld met:</p>
+<ul>
+<li><strong>polissen in plaats van regels:</strong> één uitkomst per PROV-polis, niet per dekkingsregel;</li>
+<li><strong>slim vergelijken:</strong> spaties, punten, streepjes, schuine strepen, liggende streepjes, komma's en voorloopnullen negeren (aan/uit);</li>
+<li><strong>plaatsvervangers:</strong> waarden als "onbekend" en "n.v.t." tellen niet als oud polisnummer;</li>
+<li><strong>geroyeerd:</strong> polissen met wijzigingsreden 40 t/m 49 tellen niet mee (aan/uit);</li>
+<li><strong>meerdere treffers:</strong> "Goed" zodra één van de gevonden volmachtpolissen hetzelfde relatienummer heeft;</li>
+<li><strong>groepering:</strong> per kantoor (of agent), plus filters op ingangsdatum.</li>
+</ul>
+<blockquote>
+<p><strong>Let op de betekenis van "Goed":</strong> "Goed" betekent <em>niet</em> "geen probleem". Het betekent dat de koppeling betrouwbaar is: de polis loopt <strong>wél</strong> dubbel en het gaat om dezelfde klant. Dubbel lopend = Goed + Checken.</p>
+</blockquote>
+<div class="scroll diagram"><pre class="mermaid">flowchart TD
+    V[&quot;VOCOL.exp (volmacht)&quot;] --&gt; V1[&quot;Opschonen, lege regels weg&quot;]
+    V1 --&gt; VK[&quot;Kantoor per relatie (uit alle regels)&quot;]
+    V1 --&gt; V2[&quot;Alleen regels met een echt oud polisnummer&quot;]
+    V2 --&gt; V3[&quot;Opeenvolgende dekkingsregels samenvoegen&quot;]
+    V3 --&gt; V4{&quot;Geroyeerd? (reden 40-49)&quot;}
+    V4 -- &quot;actief&quot; --&gt; VI[&quot;Zoekindex: oud polisnr → unieke volmachtpolissen&quot;]
+    P[&quot;PROCO.exp (provinciaal)&quot;] --&gt; P1[&quot;Opschonen, lege regels weg&quot;]
+    P1 --&gt; P2[&quot;Regels zonder polisnummer weg&quot;]
+    P2 --&gt; P3[&quot;Opeenvolgende dekkingsregels samenvoegen&quot;]
+    P3 --&gt; P4{&quot;Geroyeerd?&quot;}
+    P4 -- &quot;actief&quot; --&gt; P5[&quot;Eén rij per PROV-polis&quot;]
+    P5 --&gt; K{&quot;Polisnr PROV = oud polisnr volmacht?&quot;}
+    VI --&gt; K
+    K -- &quot;nee&quot; --&gt; NB[&quot;#N/B (niet dubbel)&quot;]
+    K -- &quot;ja, zelfde relatienr&quot; --&gt; G[&quot;Goed (dubbel lopend)&quot;]
+    K -- &quot;ja, ander relatienr&quot; --&gt; C[&quot;Checken (dubbel lopend)&quot;]
+    G --&gt; KT[&quot;Kantoor/agent bepalen, filters, KPI's&quot;]
+    C --&gt; KT
+    NB --&gt; KT
+    VK --&gt; KT
+</pre></div>
+<hr />
+<h2 id="2-de-twee-selecties">2. De twee selecties</h2>
+<p>Beide komen als <strong>.exp-bestand</strong> uit ANVA: tab-gescheiden tekst met een kopregel. Elk bestand bevat <strong>één regel per dekking</strong>, dus een polis staat er vaak meerdere keren in.</p>
+<h3 id="21-vocol--volmachtselectie-21-kolommen">2.1 VOCOL – volmachtselectie (21 kolommen)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Kol</th>
+<th>ANVA-veld</th>
+<th>Staging-kolom</th>
+<th>Gebruikt voor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Relatie-&gt;Kantoorcode</td>
+<td><code>kantoorcode</code></td>
+<td>kantoor per relatie (H9); export "Kantoorcode volmacht"</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Relatie-&gt;Agent op relatienivo</td>
+<td><code>agent</code></td>
+<td>agent als de PROV-polis er geen heeft (H9)</td>
+</tr>
+<tr>
+<td>C</td>
+<td>RelatieOms-&gt;Agent op relatienivo</td>
+<td><code>agent_oms</code></td>
+<td>label bij splitsen per agent ("5 – Assurantiekantoor …")</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Relatie-&gt;Relatienummer</td>
+<td><code>relatienummer</code></td>
+<td><strong>Goed/Checken</strong>-vergelijking; kantoor per relatie</td>
+</tr>
+<tr>
+<td>E</td>
+<td>Relatie-&gt;Voorletters/voorvoegsels/a…</td>
+<td><code>naam</code></td>
+<td>naam als de PROV-polis geen naam heeft</td>
+</tr>
+<tr>
+<td>F</td>
+<td>Polis-&gt;Polisnummer</td>
+<td><code>polisnummer</code></td>
+<td>getoond; bepaalt wat "één volmachtpolis" is</td>
+</tr>
+<tr>
+<td>G</td>
+<td>Polis↴-&gt;Maatschappij (omschrijving)</td>
+<td><code>maatschappij</code></td>
+<td>getoond</td>
+</tr>
+<tr>
+<td>H</td>
+<td>Polis-&gt;Branche (code)</td>
+<td><code>branche_code</code></td>
+<td>niet gebruikt</td>
+</tr>
+<tr>
+<td>I</td>
+<td>Polis↴-&gt;Branche (omschrijving)</td>
+<td><code>branche</code></td>
+<td>getoond</td>
+</tr>
+<tr>
+<td>J</td>
+<td>Polis↴-&gt;Wijzigingsreden (omschrijving)</td>
+<td><code>wijzigingsreden</code></td>
+<td><strong>geroyeerd ja/nee</strong> (H6.5); getoond</td>
+</tr>
+<tr>
+<td>K</td>
+<td>Polis-&gt;Ingangsdatum</td>
+<td><code>ingangsdatum</code></td>
+<td>getoond; filter "Ingangsdatum volmacht"</td>
+</tr>
+<tr>
+<td>L–P</td>
+<td>Wijzigingsdatum, Premievervaldatum, Hoofdvervaldatum, Incassobedrag, Opmaakdatum</td>
+<td>–</td>
+<td>niet gebruikt voor de controle</td>
+</tr>
+<tr>
+<td>Q</td>
+<td>Polis↴-&gt;Medewerker</td>
+<td><code>medewerker</code></td>
+<td>export "Medewerker volmacht"</td>
+</tr>
+<tr>
+<td>R–S</td>
+<td>Wacht j/n, Medewerker (2e)</td>
+<td>–</td>
+<td>niet gebruikt</td>
+</tr>
+<tr>
+<td>T</td>
+<td>Dekking-&gt;Dekking</td>
+<td><code>dekking</code></td>
+<td>niet gebruikt (dit veld is de reden van meerdere regels per polis)</td>
+</tr>
+<tr>
+<td>U</td>
+<td>Polis-&gt;Polisnr. oude mij.</td>
+<td><code>polisnr_oude_mij</code></td>
+<td><strong>de zoeksleutel</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="22-proco--provinciale-selectie-35-kolommen">2.2 PROCO – provinciale selectie (35 kolommen)</h3>
+<p>De .exp heeft <strong>geen</strong> kolom "Komt dubbel voor" (die stond alleen in de handmatige Excel). Daardoor verschuift alles vanaf kolom E één plaats ten opzichte van die Excel.</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Kol</th>
+<th>ANVA-veld</th>
+<th>Staging-kolom</th>
+<th>Gebruikt voor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>Polis-&gt;Ingangsdatum</td>
+<td><code>ingangsdatum</code></td>
+<td>getoond; filter "Ingangsdatum PROV"</td>
+</tr>
+<tr>
+<td>B</td>
+<td>Relatie-&gt;Relatienummer</td>
+<td><code>relatienummer_b</code></td>
+<td><strong>niet</strong> gebruikt (de formule gebruikt C)</td>
+</tr>
+<tr>
+<td>C</td>
+<td>Relatie-&gt;Relatienummer</td>
+<td><code>relatienummer</code></td>
+<td><strong>Goed/Checken</strong>-vergelijking; kantoor via relatie</td>
+</tr>
+<tr>
+<td>D</td>
+<td>Polis-&gt;Polisnummer</td>
+<td><code>polisnummer</code></td>
+<td><strong>de zoeksleutel</strong></td>
+</tr>
+<tr>
+<td>E–G</td>
+<td>Voorletters, Voorvoegsels, Achternaam</td>
+<td><code>voorletters</code>, <code>voorvoegsels</code>, <code>achternaam</code></td>
+<td>naam (met spaties aan elkaar)</td>
+</tr>
+<tr>
+<td>H–J</td>
+<td>Straat, Huisnummer, Toevoeging</td>
+<td>–</td>
+<td>niet gebruikt</td>
+</tr>
+<tr>
+<td>K</td>
+<td>Postcode</td>
+<td><code>postcode</code></td>
+<td>export; zoeken</td>
+</tr>
+<tr>
+<td>L</td>
+<td>Woonplaats</td>
+<td><code>woonplaats</code></td>
+<td>export; zoeken</td>
+</tr>
+<tr>
+<td>M</td>
+<td>Geboortedatum</td>
+<td>–</td>
+<td>niet gebruikt</td>
+</tr>
+<tr>
+<td>N</td>
+<td>Relatie-&gt;Agent op relatienivo</td>
+<td><code>agent</code></td>
+<td>splitsen per agent; export "Agent PROV"</td>
+</tr>
+<tr>
+<td>O</td>
+<td>PolisOms-&gt;Branche</td>
+<td><code>branche</code></td>
+<td>getoond</td>
+</tr>
+<tr>
+<td>P</td>
+<td>PolisOms-&gt;Maatschappij</td>
+<td><code>maatschappij</code></td>
+<td>getoond</td>
+</tr>
+<tr>
+<td>Q</td>
+<td>Hoofdvervaldatum polis</td>
+<td><code>hoofdvervaldatum</code></td>
+<td>export</td>
+</tr>
+<tr>
+<td>R–T</td>
+<td>Termijn, Verzekerd bedrag, Gewicht</td>
+<td>–</td>
+<td>niet gebruikt</td>
+</tr>
+<tr>
+<td>U</td>
+<td>Kenteken</td>
+<td><code>kenteken</code></td>
+<td>export; zoeken</td>
+</tr>
+<tr>
+<td>V–AI</td>
+<td>Meldcode … Polisnr. oude mij.</td>
+<td>–</td>
+<td>niet gebruikt</td>
+</tr>
+<tr>
+<td><em>(optioneel)</em></td>
+<td>Polis-&gt;Wijzigingsreden</td>
+<td><code>wijzigingsreden</code></td>
+<td>geroyeerd ja/nee, <strong>alleen als je deze kolom aan selectie PROCO toevoegt</strong></td>
+</tr>
+<tr>
+<td><em>(optioneel)</em></td>
+<td>Relatie-&gt;Kantoorcode</td>
+<td><code>kantoorcode</code></td>
+<td>kantoor direct, <strong>alleen als je deze kolom toevoegt</strong></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="23-hoe-het-dashboard-het-bestand-leest-alleen-relevant-voor-het-inlezen">2.3 Hoe het dashboard het bestand leest (alleen relevant voor het inlezen)</h3>
+<p>In SQL laad je de bestanden in vaste staging-tabellen (H14). Ter volledigheid doet het dashboard dit:</p>
+<ul>
+<li><strong>Bestandssoort:</strong> bepaald aan de eerste bytes, niet aan de extensie. <code>PK</code> = .xlsx, <code>D0 CF 11 E0</code> = .xls, beginnend met <code>&lt;</code> = HTML/XML. Alles anders is tekst.</li>
+<li><strong>Tekenset:</strong><ul>
+<li>BOM <code>EF BB BF</code> = UTF-8; <code>FF FE</code> = UTF-16LE; <code>FE FF</code> = UTF-16BE;</li>
+<li>zonder BOM: meer dan 25% nul-bytes in de eerste 4.000 bytes = UTF-16;</li>
+<li>anders UTF-8, tenzij dat ongeldig is: dan Windows-1252.</li>
+</ul>
+</li>
+<li><strong>Scheidingsteken:</strong> tab, <code>;</code>, <code>,</code> of <code>|</code>, gekozen op het mediane aantal per regel over de eerste 60 niet-lege regels.</li>
+<li><strong>Aanhalingstekens:</strong> bij tab worden ze alleen weggehaald als ze het hele veld omsluiten.</li>
+<li><strong>Kopregel:</strong> van de eerste 25 regels de regel met de meeste herkende kolomnamen (minstens 3; bij gelijke stand de bovenste). Zonder zo'n regel: "geen kopregel" en vaste kolomletters.</li>
+<li><strong>Kolommen herkennen:</strong> op naam, namelijk het deel na de laatste <code>&gt;</code>, kleine letters, alleen a-z0-9. Lukt dat niet, dan geldt de vaste letter uit 2.1/2.2. Tekens als <code>妧</code> en <code>↴</code> in de kopnamen worden genegeerd.</li>
+<li><strong>Vak:</strong> welk vak (VOCOL of PROCO) volgt uit kenmerkende kolomnamen en uit "vocol"/"proco" in de bestands- of bladnaam.</li>
+<li><strong>Opslag:</strong> van VOCOL bewaart het dashboard alleen wat de controle nodig heeft, zodat ook bestanden van honderden MB passen. Dat verandert niets aan de uitkomst.</li>
+</ul>
+<hr />
+<h2 id="3-instellingen">3. Instellingen</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Dashboard</th>
+<th>SQL-parameter</th>
+<th>Standaard</th>
+<th>Effect</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Vinkje "Negeer spaties, punten, streepjes en voorloopnullen"</td>
+<td><code>slim</code></td>
+<td>aan</td>
+<td>welke sleutel wordt vergeleken (H5)</td>
+</tr>
+<tr>
+<td>Vinkje "Geroyeerde polissen overslaan"</td>
+<td><code>royed_overslaan</code></td>
+<td>aan</td>
+<td>wijzigingsreden 40 t/m 49 telt niet mee (H6.5, H7)</td>
+</tr>
+<tr>
+<td>Klik op een wijzigingsreden</td>
+<td>tabel <code>dl_reden_override</code></td>
+<td>leeg</td>
+<td>zet één reden handmatig op geroyeerd of actief</td>
+</tr>
+<tr>
+<td>"Splits per Kantoor / Agent"</td>
+<td><code>splits_per</code></td>
+<td>kantoor</td>
+<td>welke groep in de kolom en de KPI's (H9)</td>
+</tr>
+<tr>
+<td>Ingangsdatum PROV van / t/m</td>
+<td><code>prov_van</code>, <code>prov_tm</code></td>
+<td>leeg</td>
+<td>filter, grenzen inclusief (H10.1)</td>
+</tr>
+<tr>
+<td>Ingangsdatum volmacht van / t/m</td>
+<td><code>vol_van</code>, <code>vol_tm</code></td>
+<td>leeg</td>
+<td>filter op de getoonde volmachtpolis (H10.1)</td>
+</tr>
+<tr>
+<td>Toon (status) en Zoeken</td>
+<td>–</td>
+<td>dubbel lopend, leeg</td>
+<td>alleen weergave/export (H10.2)</td>
+</tr>
+</tbody>
+</table></div>
+<p>In het dashboard worden de instellingen bewaard in de browser (localStorage). De filters niet.</p>
+<hr />
+<h2 id="4-stap-1--opschonen">4. Stap 1 – Opschonen</h2>
+<p>Voor elk veld, in beide selecties:</p>
+<ol>
+<li><strong>Spaties weg:</strong> spaties aan begin en eind weg (in het dashboard: alle soorten witruimte, ook de harde spatie).</li>
+<li><strong>Leeg wordt <code>''</code>:</strong> een leeg veld wordt een lege tekst.</li>
+<li><strong>Lege regels weg:</strong> regels waarin geen enkel veld iets bevat, worden overgeslagen en tellen nergens mee.</li>
+</ol>
+<p>In SQL: <code>dl_t(x)</code> (DuckDB) of <code>dbo.dl_t(x)</code> (SQL Server). Alle volgende stappen werken op de opgeschoonde waarden. De volgorde van de regels in het bestand (<code>bronregel</code>) blijft bewaard: die is nodig, want "de eerste" betekent overal <strong>de eerste in het bestand</strong> (H15).</p>
+<hr />
+<h2 id="5-stap-2--vergelijkingssleutel">5. Stap 2 – Vergelijkingssleutel</h2>
+<p>Polisnummers, oude polisnummers en relatienummers worden <strong>niet</strong> rechtstreeks vergeleken, maar via een sleutel:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Stand</th>
+<th>Regel</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>exact</strong> (vinkje uit)</td>
+<td>opgeschoonde waarde in hoofdletters</td>
+</tr>
+<tr>
+<td><strong>slim</strong> (vinkje aan, standaard)</td>
+<td>hoofdletters, dan <strong>spatie <code>.</code> <code>-</code> <code>/</code> <code>_</code> <code>,</code></strong> weg (ook harde spatie en tab), dan <strong>voorloopnullen</strong> weg. Bestaat de waarde alleen uit nullen, dan blijft <code>0</code> over</td>
+</tr>
+</tbody>
+</table></div>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Waarde</th>
+<th>exact</th>
+<th>slim</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>0001004</code></td>
+<td><code>0001004</code></td>
+<td><code>1004</code></td>
+</tr>
+<tr>
+<td><code>AB-1005</code></td>
+<td><code>AB-1005</code></td>
+<td><code>AB1005</code></td>
+</tr>
+<tr>
+<td><code>ab 1005</code></td>
+<td><code>AB 1005</code></td>
+<td><code>AB1005</code></td>
+</tr>
+<tr>
+<td><code>10.22</code></td>
+<td><code>10.22</code></td>
+<td><code>1022</code></td>
+</tr>
+<tr>
+<td><code>1023</code></td>
+<td><code>1023</code></td>
+<td><code>1023</code></td>
+</tr>
+<tr>
+<td><code>000</code></td>
+<td><code>000</code></td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td><code>0-0</code></td>
+<td><code>0-0</code></td>
+<td><code>0</code></td>
+</tr>
+<tr>
+<td><code>é01</code></td>
+<td><code>É01</code></td>
+<td><code>É01</code> (alleen <em>voor</em>loopnullen)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Altijd tekst:</strong> "exact" is iets ruimer dan Excel. Het getal <code>1004</code> en de tekst <code>"1004"</code> zijn gelijk, en hoofdletters tellen niet.</li>
+<li><strong>Lege sleutel:</strong> een lege sleutel koppelt nooit.</li>
+<li><strong>Relatienummer:</strong> valt onder dezelfde regel, dus bij "slim" is <code>0116</code> gelijk aan <code>116</code>.</li>
+</ul>
+<p>SQL: <code>dl_sleutel(x, slim)</code>.</p>
+<hr />
+<h2 id="6-stap-3--vocol-voorbereiden">6. Stap 3 – VOCOL voorbereiden</h2>
+<h3 id="61-plaatsvervangers-in-polisnr-oude-mij">6.1 Plaatsvervangers in "Polisnr. oude mij."</h3>
+<p>Een oud polisnummer telt <strong>niet</strong> als het na deze bewerking leeg is, alleen nullen bevat of in de lijst staat:</p>
+<ul>
+<li>bewerking: hoofdletters, en alles behalve <code>A-Z</code> en <code>0-9</code> weg;</li>
+<li>lijst: <code>ONBEKEND, ONB, NVT, NB, NA, GEEN, NIETBEKEND, NIETVANTOEPASSING, LEEG, NIHIL, NONE, NULL, NIEUW, X, XX, XXX</code>.</li>
+</ul>
+<p>Voorbeelden van plaatsvervangers: <code>onbekend</code>, <code>n.v.t.</code>, <code>N/A</code>, <code>niet bekend</code>, <code>-</code>, <code>?</code>, <code>...</code>, <code>0</code>, <code>0000</code>, <code>0.00</code>, <code>Nieuw!</code>, <code>x</code>.</p>
+<p>Geen plaatsvervanger: <code>1</code>, <code>01</code>, <code>a</code>, <code>xxxx</code>, <code>onbekend1</code>.</p>
+<p>Regels met een plaatsvervanger worden geteld ("× onbekend e.d. genegeerd"), maar komen niet in de zoekindex. Een lege waarde telt niet als plaatsvervanger, maar doet ook niet mee. SQL: <code>dl_is_plaatsvervanger(x)</code>.</p>
+<h3 id="62-kantoor-per-relatie">6.2 Kantoor per relatie</h3>
+<p>Uit <strong>alle</strong> niet-lege VOCOL-regels, dus ook die zonder oud polisnummer, wordt per relatienummer de kantoorcode bepaald.</p>
+<ul>
+<li><strong>Sleutel:</strong> de vergelijkingssleutel uit H5.</li>
+<li><strong>Waarde:</strong> de kantoorcode van de <strong>eerste regel in het bestand</strong> met die relatiesleutel en een <strong>niet-lege</strong> kantoorcode.</li>
+<li><strong>Leeg relatienummer:</strong> regels met een leeg relatienummer of een lege relatiesleutel doen niet mee.</li>
+</ul>
+<p>SQL: view <code>dl_rel_kantoor</code> (DuckDB) of <code>#rel_kantoor</code> (SQL Server). Gebruik: H9.</p>
+<h3 id="63-omschrijving-per-agent">6.3 Omschrijving per agent</h3>
+<p>Per agentcode (kolom B, exacte tekst) geldt de <strong>eerste niet-lege</strong> omschrijving (kolom C) in bestandsvolgorde. Alleen voor het label bij "Splits per Agent". SQL: <code>dl_agent_oms</code> / <code>#agent_oms</code>.</p>
+<h3 id="64-records-dekkingsregels-samenvoegen">6.4 Records: dekkingsregels samenvoegen</h3>
+<ol>
+<li><strong>Echt oud polisnummer:</strong> alleen regels met een niet-leeg oud polisnummer dat geen plaatsvervanger is.</li>
+<li><strong>Samenvoegen:</strong> binnen die regels worden <strong>opeenvolgende</strong> regels (in bestandsvolgorde) met precies hetzelfde <em>polisnummer</em>, <em>relatienummer</em> en <em>oud polisnummer</em> één record. Dat zijn de opgeschoonde waarden, hoofdlettergevoelig. Het record krijgt de gegevens van de eerste regel; <code>n_regels</code> = het aantal samengevoegde regels.</li>
+<li><strong>Effect:</strong> dit samenvoegen verandert de uitkomst niet. Het bepaalt wel twee tellers ("volmachtpolissen met oud polisnr" en "… geroyeerd") en welke regel als eerste telt.</li>
+</ol>
+<p>SQL: <code>dl_vol_records</code> / <code>#vol_records</code>.</p>
+<h3 id="65-geroyeerd-wijzigingsreden-40-tm-49">6.5 Geroyeerd (wijzigingsreden 40 t/m 49)</h3>
+<p>Alleen als <strong>royed_overslaan</strong> aan staat. Per record (de eerste regel ervan) wordt de wijzigingsreden beoordeeld:</p>
+<ol>
+<li><strong>Lege reden:</strong> actief.</li>
+<li><strong>Handmatige correctie:</strong> staat de reden in de correctietabel, dan geldt die. De sleutel is: opgeschoond, kleine letters, meerdere spaties tot één.</li>
+<li><strong>Reden begint met een getal:</strong> het gaat om het getal aan het begin, vóór het eerste niet-cijfer. Heeft dat getal zonder voorloopnullen hoogstens 3 cijfers, dan is het een code: <strong>40 t/m 49 = geroyeerd</strong>, anders actief.</li>
+<li><strong>Anders, tekst:</strong><ul>
+<li>bevat de tekst (kleine letters) <code>herstel</code>, <code>ongedaan</code> of <code>terugdraai</code>: <strong>actief</strong>;</li>
+<li>bevat de tekst <code>royement</code>, <code>royering</code>, <code>geroyeerd</code> of <code>royeren</code>: <strong>geroyeerd</strong>;</li>
+<li>anders actief.</li>
+</ul>
+</li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Reden</th>
+<th>Uitkomst</th>
+<th>Waarom</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>41</code> / <code>041</code> / <code>0041</code> / <code>41 Royement</code></td>
+<td>geroyeerd</td>
+<td>code 41</td>
+</tr>
+<tr>
+<td><code>40</code>, <code>49 einde</code></td>
+<td>geroyeerd</td>
+<td>code 40 / 49</td>
+</tr>
+<tr>
+<td><code>4</code>, <code>39</code>, <code>50</code>, <code>450</code></td>
+<td>actief</td>
+<td>code buiten 40–49</td>
+</tr>
+<tr>
+<td><code>1234</code></td>
+<td>actief</td>
+<td>4 cijfers = geen code; tekst zonder "royement"</td>
+</tr>
+<tr>
+<td><code>1234 royement</code></td>
+<td>geroyeerd</td>
+<td>geen code, wel "royement" in de tekst</td>
+</tr>
+<tr>
+<td><code>Royement door client</code>, <code>Royement</code>, <code>Royering</code>, <code>geroyeerd</code></td>
+<td>geroyeerd</td>
+<td>tekstregel</td>
+</tr>
+<tr>
+<td><code>Herstel royement</code>, <code>Royement ongedaan</code></td>
+<td>actief</td>
+<td>herstel/ongedaan gaat voor</td>
+</tr>
+<tr>
+<td><code>Nieuwe polis</code>, <code>Wijziging</code>, <code>Overlijden</code></td>
+<td>actief</td>
+<td>geen royementwoord</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>In de VOCOL-selectie staat bij Wijzigingsreden de <strong>omschrijving</strong>, niet de code. De tekstregel is dus de praktijk. Staat er een codekolom náást de omschrijving, dan kiest het dashboard automatisch de kolom met de meeste cijferwaarden (de code).</p>
+</blockquote>
+<p>SQL: <code>dl_reden_standaard(x)</code>, <code>dl_reden_sleutel(x)</code>, tabel <code>dl_reden_override</code>.</p>
+<h3 id="66-zoekindex">6.6 Zoekindex</h3>
+<ol>
+<li><strong>Welke records:</strong> alle <strong>niet-geroyeerde</strong> records met een niet-lege oud-polisnummersleutel.</li>
+<li><strong>Uniek per oud polisnummer:</strong> per sleutel van het oude polisnummer blijven de <strong>unieke volmachtpolissen</strong> over. "Uniek" betekent: per sleutel van het volmachtpolisnummer telt <strong>het eerste record in bestandsvolgorde</strong>.</li>
+<li><strong>Zonder polisnummer:</strong> records zonder (sleutel van) polisnummer tellen <strong>elk apart</strong>.</li>
+<li><strong>Volgorde:</strong> de volgorde van de treffers is die van dat eerste record in het bestand.</li>
+</ol>
+<p>SQL: <code>dl_vol_index</code> / <code>#vol_index</code>.</p>
+<hr />
+<h2 id="7-stap-4--proco-voorbereiden">7. Stap 4 – PROCO voorbereiden</h2>
+<ol>
+<li><strong>Zonder polisnummer:</strong> regels zonder polisnummer worden overgeslagen en geteld ("PROV-regels zonder polisnummer overgeslagen").</li>
+<li><strong>Samenvoegen:</strong> <strong>opeenvolgende</strong> regels met hetzelfde polisnummer en relatienummer (opgeschoonde waarden, hoofdlettergevoelig) worden één record, met <code>n_regels</code>.</li>
+<li><strong>Geroyeerd:</strong> per record, met dezelfde regel als 6.5, maar alleen als de PROCO-selectie een kolom Wijzigingsreden heeft. De standaard PROCO-selectie heeft die niet; dan is er niets geroyeerd.</li>
+<li><strong>Lege sleutel:</strong> in de stand "slim" kan een polisnummer als <code>-</code> een lege sleutel opleveren; zo'n record telt ook als "zonder polisnummer".</li>
+<li><strong>Eén rij per polis:</strong> van de <strong>niet-geroyeerde</strong> records met een niet-lege sleutel blijft per polisnummersleutel <strong>het eerste record in bestandsvolgorde</strong> over. Daarvan komen relatienummer, naam, datum enzovoort. <code>regels</code> = de som van <code>n_regels</code> van <strong>alle niet-geroyeerde</strong> records met die sleutel, ook niet-opeenvolgende.</li>
+<li><strong>Telling geroyeerd:</strong> "PROV-polissen geroyeerd" = het aantal <strong>verschillende</strong> polissleutels met minstens één geroyeerd record.</li>
+</ol>
+<blockquote>
+<p>Randgeval: de geroyeerd-test gebeurt per record, vóór het ontdubbelen. Een polis met één actief en één geroyeerd record komt in de uitkomst (met het actieve record) én telt als geroyeerd. In de praktijk hebben alle regels van een polis dezelfde reden. Zie testgeval P28.</p>
+</blockquote>
+<p>SQL: <code>dl_prov_records</code> en <code>dl_prov_polissen</code> / <code>#prov_records</code> en <code>#prov_polissen</code>.</p>
+<hr />
+<h2 id="8-stap-5--koppelen-en-uitkomst-goed--checken--nb">8. Stap 5 – Koppelen en uitkomst (Goed / Checken / #N/B)</h2>
+<p>Voor elke PROV-polis uit stap 4:</p>
+<ol>
+<li><strong>Treffers:</strong> alle volmachtpolissen uit de zoekindex waarvan de <em>oud-polisnummersleutel</em> gelijk is aan de <em>polisnummersleutel</em> van de PROV-polis.</li>
+<li><strong>Treffers (aantal)</strong> = het aantal van die volmachtpolissen.</li>
+<li><strong>Zelfde relatie:</strong> een treffer waarvan de relatiesleutel gelijk is aan de relatiesleutel van de PROV-polis (alleen als die niet leeg is).</li>
+<li><strong>Getoonde volmachtpolis:</strong> de <strong>eerste treffer met zelfde relatie</strong>, anders <strong>de eerste treffer</strong> (in bestandsvolgorde). Alle "… volmacht"-kolommen komen van deze polis.</li>
+<li><strong>Uitkomst:</strong></li>
+</ol>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Situatie</th>
+<th>Controle</th>
+<th>Dubbel lopend</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>geen treffer</td>
+<td><code>#N/B</code></td>
+<td>Nee</td>
+</tr>
+<tr>
+<td>minstens één treffer met zelfde relatie</td>
+<td><code>Goed</code></td>
+<td>Ja</td>
+</tr>
+<tr>
+<td>wel treffers, geen met zelfde relatie</td>
+<td><code>Checken</code></td>
+<td>Ja</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="81-uitkomstkolommen">8.1 Uitkomstkolommen</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Kolom (dashboard/export)</th>
+<th>SQL-kolom</th>
+<th>Bron / berekening</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kantoor (of Agent)</td>
+<td><code>groep</code></td>
+<td>H9</td>
+</tr>
+<tr>
+<td>Dubbel lopend</td>
+<td><code>dubbel_lopend</code></td>
+<td>Ja/Nee, zie hierboven</td>
+</tr>
+<tr>
+<td>Controle</td>
+<td><code>controle</code></td>
+<td>Goed / Checken / #N/B</td>
+</tr>
+<tr>
+<td>Relatienr PROV</td>
+<td><code>relatienr_prov</code></td>
+<td>PROCO C (eerste record)</td>
+</tr>
+<tr>
+<td>Polisnr PROV</td>
+<td><code>polisnr_prov</code></td>
+<td>PROCO D (eerste record)</td>
+</tr>
+<tr>
+<td>Ingangsdatum PROV</td>
+<td><code>ingangsdatum_prov</code> (+ <code>_tekst</code>)</td>
+<td>PROCO A, gelezen volgens H11; onleesbaar blijft tekst</td>
+</tr>
+<tr>
+<td>Naam</td>
+<td><code>naam</code></td>
+<td>voorletters + voorvoegsels + achternaam (niet-lege delen, met spatie); leeg → naam van de getoonde volmachtpolis</td>
+</tr>
+<tr>
+<td>Branche PROV / Maatschappij PROV</td>
+<td><code>branche_prov</code>, <code>maatschappij_prov</code></td>
+<td>PROCO O / P</td>
+</tr>
+<tr>
+<td>Wijzigingsreden PROV</td>
+<td><code>wijzigingsreden_prov</code></td>
+<td>alleen getoond als de kolom gevuld is</td>
+</tr>
+<tr>
+<td>Relatienr volmacht (X.ZOEKEN)</td>
+<td><code>relatienr_vol</code></td>
+<td>VOCOL D van de getoonde volmachtpolis</td>
+</tr>
+<tr>
+<td>Polisnr volmacht</td>
+<td><code>polisnr_vol</code></td>
+<td>VOCOL F (in het dashboard met "+n" bij meer treffers)</td>
+</tr>
+<tr>
+<td>Ingangsdatum volmacht</td>
+<td><code>ingangsdatum_vol</code> (+ <code>_tekst</code>)</td>
+<td>VOCOL K</td>
+</tr>
+<tr>
+<td>Maatschappij / Branche / Wijzigingsreden volmacht</td>
+<td><code>maatschappij_vol</code>, <code>branche_vol</code>, <code>wijzigingsreden_vol</code></td>
+<td>VOCOL G / I / J</td>
+</tr>
+<tr>
+<td>Treffers</td>
+<td><code>treffers</code></td>
+<td>aantal unieke volmachtpolissen met dit oude nummer</td>
+</tr>
+<tr>
+<td><em>Alleen in export:</em> Postcode, Woonplaats, Kenteken, Agent PROV, Hoofdvervaldatum PROV</td>
+<td><code>postcode</code>, <code>woonplaats</code>, <code>kenteken</code>, <code>agent_prov</code>, <code>hoofdvervaldatum_prov</code></td>
+<td>PROCO K, L, U, N, Q</td>
+</tr>
+<tr>
+<td>Kantoorcode volmacht, Medewerker volmacht</td>
+<td><code>kantoorcode_vol</code>, <code>medewerker_vol</code></td>
+<td>VOCOL A, Q van de getoonde polis</td>
+</tr>
+<tr>
+<td>Alle volmacht polisnrs</td>
+<td><code>alle_vol_polisnrs</code></td>
+<td>polisnummers van alle treffers, in treffervolgorde, gescheiden door <code>,</code> (lege polisnummers doen mee als lege tekst)</td>
+</tr>
+<tr>
+<td>Alle volmacht relatienrs</td>
+<td><code>alle_vol_relatienrs</code></td>
+<td>unieke relatienummers (exacte tekst) van de treffers, in volgorde van eerste voorkomen</td>
+</tr>
+<tr>
+<td>Regels in PROV</td>
+<td><code>regels_prov</code></td>
+<td>aantal PROV-regels van deze polis (H7, stap 5)</td>
+</tr>
+<tr>
+<td>Rij PROV / Rij volmacht</td>
+<td><code>rij_prov</code>, <code>rij_vol</code></td>
+<td>regelnummer in het bestand van het gebruikte record</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="9-stap-6--kantoor-en-agent">9. Stap 6 – Kantoor en agent</h2>
+<p><strong>Kantoor</strong> van een PROV-polis, de eerste niet-lege van:</p>
+<ol>
+<li>de kantoorcode in de PROCO-selectie zelf (alleen als je die kolom toevoegt);</li>
+<li>het <strong>kantoor van de relatie</strong> uit VOCOL (6.2), via de relatiesleutel van de PROV-polis;</li>
+<li>de kantoorcode van de <strong>getoonde volmachtpolis</strong>;</li>
+<li>anders leeg.</li>
+</ol>
+<p><strong>Agent:</strong> de agent van de PROV-polis (PROCO N), anders die van de getoonde volmachtpolis, anders leeg.</p>
+<p><strong>Label in de kolom "Kantoor"/"Agent" en op de knoppen:</strong></p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th></th>
+<th>Label</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>leeg</td>
+<td><code>Onbekend</code></td>
+</tr>
+<tr>
+<td>kantoor alleen cijfers (bijv. <code>5</code>)</td>
+<td><code>Kantoor 5</code></td>
+</tr>
+<tr>
+<td>kantoor met letters (bijv. <code>HQ</code>)</td>
+<td><code>HQ</code></td>
+</tr>
+<tr>
+<td>agent met omschrijving die anders is dan de code</td>
+<td><code>5 – Assurantiekantoor W. Verheijen</code> (en-streepje)</td>
+</tr>
+<tr>
+<td>agent zonder omschrijving</td>
+<td>de code</td>
+</tr>
+</tbody>
+</table></div>
+<blockquote>
+<p>Waarom zo? De PROCO-selectie heeft geen kantoorcode. De kantoorcode is een eigenschap van de relatie, dus haalt het dashboard die bij dezelfde relatie in VOCOL op. Bij "Checken" kan de relatie van de PROV-polis in VOCOL ontbreken; dan valt het terug op het kantoor van de gevonden volmachtpolis. Testgevallen P13 en P14 laten het verschil zien.</p>
+</blockquote>
+<p>SQL: kolommen <code>groep</code>, <code>kantoor</code>, <code>agent</code> in <code>dl_resultaat</code> / <code>#resultaat</code>.</p>
+<hr />
+<h2 id="10-stap-7--filters-kpis-tellers-en-export">10. Stap 7 – Filters, KPI's, tellers en export</h2>
+<h3 id="101-datumfilters">10.1 Datumfilters</h3>
+<ul>
+<li><strong>Ingangsdatum PROV:</strong> als <code>van</code> of <code>t/m</code> is ingevuld, telt een polis alleen mee als hij een <strong>leesbare</strong> ingangsdatum heeft binnen de grenzen (inclusief). Zonder datum valt hij buiten het filter.</li>
+<li><strong>Ingangsdatum volmacht:</strong> als ingevuld, telt een polis alleen mee als er een <strong>getoonde volmachtpolis</strong> is met een leesbare ingangsdatum binnen de grenzen. Polissen zonder treffer (#N/B) vallen dan dus altijd weg.</li>
+<li>Beide filters gelden samen (EN).</li>
+</ul>
+<p>SQL: <code>dl_resultaat_gefilterd</code> (DuckDB) of het eerste resultaat in 6a (SQL Server).</p>
+<h3 id="102-alleen-in-de-weergave-niet-nodig-in-sql">10.2 Alleen in de weergave (niet nodig in SQL)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Filter</th>
+<th>Werking</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Toon</td>
+<td><code>Dubbel lopend</code> (standaard) = Goed + Checken; <code>Alleen Checken</code>; <code>Alleen Goed</code>; <code>Niet gevonden</code>; <code>Alle PROV-polissen</code></td>
+</tr>
+<tr>
+<td>Zoeken</td>
+<td>Woorden gescheiden door spaties; <strong>elk</strong> woord moet ergens voorkomen (deel van de tekst, hoofdletters maken niet uit). Gezocht wordt in: polisnr PROV, relatienr PROV, naam, postcode, kenteken, woonplaats, en polis- en relatienummers van <strong>alle</strong> treffers</td>
+</tr>
+<tr>
+<td>Knoppen per kantoor</td>
+<td>beperkt tabel en KPI's tot één groep</td>
+</tr>
+<tr>
+<td>Sorteren</td>
+<td>klikken op een kolomkop; anders de volgorde van de PROCO-selectie</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="103-kpi-tegels">10.3 KPI-tegels</h3>
+<p>Berekend over de polissen <strong>na de datumfilters en de gekozen groep</strong>, maar <strong>vóór</strong> Toon en Zoeken:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Tegel</th>
+<th>Berekening</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PROV-polissen</td>
+<td>aantal polissen</td>
+</tr>
+<tr>
+<td>Dubbel lopend</td>
+<td>Goed + Checken; percentage = dubbel lopend / PROV-polissen × 100, op 1 decimaal</td>
+</tr>
+<tr>
+<td>Goed</td>
+<td>aantal Goed</td>
+</tr>
+<tr>
+<td>Checken</td>
+<td>aantal Checken</td>
+</tr>
+<tr>
+<td>Niet gevonden</td>
+<td>aantal #N/B</td>
+</tr>
+</tbody>
+</table></div>
+<p>De knoppen per kantoor tonen het aantal dubbel lopend per groep, na de datumfilters. SQL: <code>dl_kpi</code> (per groep + <code>Totaal</code>).</p>
+<h3 id="104-tellers-informatieregels">10.4 Tellers (informatieregels)</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Tekst in het dashboard</th>
+<th>SQL (<code>dl_tellers</code>)</th>
+<th>Definitie</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"N volmachtregels"</td>
+<td><code>vol_regels</code></td>
+<td>niet-lege VOCOL-regels</td>
+</tr>
+<tr>
+<td>"waarvan N met een oud polisnummer"</td>
+<td><code>vol_regels_met_oud_polisnr</code></td>
+<td>regels met een echt oud polisnummer (vóór de geroyeerd-test)</td>
+</tr>
+<tr>
+<td>"(N× "onbekend" e.d. genegeerd)"</td>
+<td><code>vol_regels_plaatsvervanger</code></td>
+<td>regels met een plaatsvervanger</td>
+</tr>
+<tr>
+<td>"N unieke PROV-polissen"</td>
+<td><code>prov_polissen</code></td>
+<td>rijen in de uitkomst (na geroyeerd)</td>
+</tr>
+<tr>
+<td>"N PROV-regels zonder polisnummer overgeslagen"</td>
+<td><code>prov_regels_zonder_polisnr</code></td>
+<td>zie H7</td>
+</tr>
+<tr>
+<td>"VOCOL: N van M volmachtpolissen met oud polisnr geroyeerd"</td>
+<td><code>vol_records_geroyeerd</code>, <code>vol_records_met_oud_polisnr</code></td>
+<td>records (6.4) die geroyeerd zijn / alle records</td>
+</tr>
+<tr>
+<td>"PROCO: N PROV-polissen geroyeerd"</td>
+<td><code>prov_polissen_geroyeerd</code></td>
+<td>verschillende polissleutels met een geroyeerd record</td>
+</tr>
+<tr>
+<td>"N regels" (bij PROCO)</td>
+<td><code>prov_regels</code></td>
+<td>niet-lege PROCO-regels</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="105-excel-export-excel-per-kantoor">10.5 Excel-export ("Excel per kantoor")</h3>
+<ul>
+<li><strong>Tabblad "Samenvatting":</strong><ul>
+<li>bestanden en instellingen, en welke redenen als geroyeerd zijn overgeslagen;</li>
+<li>per groep: PROV-polissen, Dubbel lopend, Goed, Checken, Niet gevonden, plus een totaalregel;</li>
+<li>geldt na de <strong>datumfilters</strong>, maar <strong>zonder</strong> Toon en Zoeken.</li>
+</ul>
+</li>
+<li><strong>Tabblad "Alle kantoren"</strong> (of "Alle agenten") <strong>en één tabblad per groep:</strong> de polissen na datumfilters <strong>én</strong> Toon <strong>én</strong> Zoeken, met de kolommen uit 8.1.<ul>
+<li>De kolommen "Wijzigingsreden PROV/volmacht" alleen als er iets in staat.</li>
+</ul>
+</li>
+<li><strong>Getallen:</strong> tekst als <code>1001</code> wordt een getal; <code>0001004</code> blijft tekst. Datums worden echte Excel-datums (<code>dd-mm-jjjj</code>).</li>
+<li><strong>Volgorde:</strong> de volgorde van de PROCO-selectie, of de gekozen sortering.</li>
+<li><strong>Tabbladnamen:</strong> maximaal 31 tekens; <code>[]:*?/\</code> worden <code>-</code>.</li>
+</ul>
+<hr />
+<h2 id="11-datums-lezen">11. Datums lezen</h2>
+<p>Geldt voor ingangsdatums en de hoofdvervaldatum. De regels worden <strong>in deze volgorde</strong> geprobeerd; levert een regel een ongeldige datum op, dan volgt de volgende:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>#</th>
+<th>Vorm</th>
+<th>Voorbeelden</th>
+<th>Toelichting</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td><code>d-m-jjjj</code> of <code>d-m-jj</code></td>
+<td><code>1-9-2008</code>, <code>01/09/08</code>, <code>1.9.2008</code>, <code>1 9 2008</code>, <code>1-2-2020 10:00</code></td>
+<td>scheidingsteken <code>-</code> <code>/</code> <code>.</code> of spatie; dag en maand 1–2 cijfers; jaar precies 2 of 4 cijfers; daarna mag tekst volgen die met een niet-cijfer begint. <strong>Jaar &lt; 100</strong> (ook <code>0049</code>): &lt; 50 → 20jj, anders 19jj</td>
+</tr>
+<tr>
+<td>2</td>
+<td><code>jjjj-m-d</code></td>
+<td><code>2008-09-01</code>, <code>2008/9/1</code></td>
+<td>scheidingsteken <code>-</code> <code>/</code> of <code>.</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td><code>ddmmjjjj</code></td>
+<td><code>01092008</code></td>
+<td>precies 8 cijfers, niet beginnend met <code>19</code> of <code>20</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td><code>jjjjmmdd</code></td>
+<td><code>20080901</code></td>
+<td>getal (eventueel met <code>.0</code>) tussen 19000101 en 22001231</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Excel-serienummer</td>
+<td><code>45000</code> → 15-03-2023</td>
+<td>getal &gt; 0 en &lt; 2958466: dagen sinds 30-12-1899 (decimalen worden afgekapt)</td>
+</tr>
+</tbody>
+</table></div>
+<ul>
+<li><strong>Geldigheid:</strong> het jaar moet 1900–2200 zijn (regel 1–4) en de datum moet bestaan; <code>31-2-2020</code> is ongeldig.</li>
+<li><strong>Onleesbaar:</strong> de waarde blijft dan als tekst staan, telt niet als datum en valt buiten datumfilters.</li>
+</ul>
+<p>SQL: <code>dl_datum(x)</code>.</p>
+<hr />
+<h2 id="12-testgevallen">12. Testgevallen</h2>
+<h3 id="121-vaste-gevallen-p01p30">12.1 Vaste gevallen (P01–P30)</h3>
+<p>De testdata maak je met <a href="https://github.com/larsvegelin/nightfind/blob/claude/peaceful-mayer-n0o90y/docs/dubbel-lopend/test/make_testdata.py"><code>test/make_testdata.py</code></a>. Dat levert <code>VOCOL_test.exp</code>, <code>PROCO_test.exp</code> en <code>PROCO_test_reden.exp</code>; die laatste heeft extra kolommen Polis-&gt;Wijzigingsreden en Relatie-&gt;Kantoorcode. De eerste 35 PROCO-regels zijn vaste gevallen; daarna volgt willekeurige bulk.</p>
+<p>Kolommen: uitkomst bij <strong>slim</strong> (standaard), <strong>exact</strong>, <strong>geroyeerd niet overslaan</strong> en <strong>PROCO met reden-kolom</strong>; daarna treffers, getoonde volmachtpolis, groep en PROV-regels bij de standaardinstelling. "—" = de polis valt weg (geroyeerd).</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Geval</th>
+<th>PROV-polisnr</th>
+<th>slim</th>
+<th>exact</th>
+<th>royed uit</th>
+<th>met reden</th>
+<th>treffers</th>
+<th>getoonde vol.polis</th>
+<th>groep</th>
+<th>regels</th>
+<th>Wat het test</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>P01</td>
+<td>1001</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900101</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>gewone match, zelfde relatie</td>
+</tr>
+<tr>
+<td>P02</td>
+<td>1002</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>1</td>
+<td>900102</td>
+<td>Kantoor 9</td>
+<td>1</td>
+<td>match, andere relatie</td>
+</tr>
+<tr>
+<td>P03</td>
+<td>1003</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>0</td>
+<td>–</td>
+<td>Onbekend</td>
+<td>1</td>
+<td>geen match, relatie onbekend in VOCOL</td>
+</tr>
+<tr>
+<td>P04</td>
+<td>0001004</td>
+<td>Goed</td>
+<td>#N/B</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900104</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>voorloopnullen</td>
+</tr>
+<tr>
+<td>P05</td>
+<td>AB-1005</td>
+<td>Goed</td>
+<td>#N/B</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900105</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>streepje/spatie/hoofdletters (<code>ab 1005</code>)</td>
+</tr>
+<tr>
+<td>P06</td>
+<td>1006</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>2</td>
+<td>900162</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>2 treffers; zelfde relatie pas bij de <strong>tweede</strong> → Goed (Excel zou Checken geven)</td>
+</tr>
+<tr>
+<td>P07</td>
+<td>1007</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>Goed</td>
+<td>#N/B</td>
+<td>0</td>
+<td>–</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>volmachtpolis "Royement door client"</td>
+</tr>
+<tr>
+<td>P08</td>
+<td>1008</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900108</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>"Herstel royement" = actief</td>
+</tr>
+<tr>
+<td>P09</td>
+<td>ONBEKEND</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>0</td>
+<td>–</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>"onbekend" als oud polisnr wordt nooit geïndexeerd</td>
+</tr>
+<tr>
+<td>P10</td>
+<td>1010</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900110</td>
+<td>Kantoor 5</td>
+<td>3</td>
+<td>2 opeenvolgende + 1 losse regel later → 1 polis, 3 regels</td>
+</tr>
+<tr>
+<td>P11</td>
+<td><em>(leeg)</em></td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>PROV zonder polisnummer → overgeslagen</td>
+</tr>
+<tr>
+<td>P12</td>
+<td>1012</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>—</td>
+<td>1</td>
+<td>900112</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>PROV-reden 43 → weg als de reden-kolom er is</td>
+</tr>
+<tr>
+<td>P13</td>
+<td>1013</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>1</td>
+<td>900131</td>
+<td><strong>Kantoor 7</strong></td>
+<td>1</td>
+<td>kantoor via de relatie (7), niet van de gevonden polis (9)</td>
+</tr>
+<tr>
+<td>P14</td>
+<td>1014</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>1</td>
+<td>900114</td>
+<td>Kantoor 9</td>
+<td>1</td>
+<td>relatie niet in VOCOL → kantoor van gevonden polis</td>
+</tr>
+<tr>
+<td>P15</td>
+<td>1015</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>#N/B</td>
+<td>0</td>
+<td>–</td>
+<td>Onbekend</td>
+<td>1</td>
+<td>geen match, geen kantoor</td>
+</tr>
+<tr>
+<td>P16</td>
+<td>1016</td>
+<td>Goed</td>
+<td>Checken</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900116</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>relatienr <code>0116</code> vs <code>116</code></td>
+</tr>
+<tr>
+<td>P17</td>
+<td>1017</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900117</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>volmachtpolis met 3 dekkingsregels → 1 treffer</td>
+</tr>
+<tr>
+<td>P18</td>
+<td>1018</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900118</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>dezelfde volmachtpolis twee keer, los van elkaar → 1 treffer</td>
+</tr>
+<tr>
+<td>P19</td>
+<td>1019</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>Checken</td>
+<td>2</td>
+<td><em>(leeg)</em></td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>2 volmachtregels zonder polisnummer → 2 treffers</td>
+</tr>
+<tr>
+<td>P20</td>
+<td>1020</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>2</td>
+<td>900201</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>2 polissen, beide zelfde relatie → de eerste</td>
+</tr>
+<tr>
+<td>P21</td>
+<td>1021</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900121</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>geen ingangsdatum → valt weg zodra een PROV-datumfilter is ingesteld</td>
+</tr>
+<tr>
+<td>P22</td>
+<td>1022</td>
+<td>Goed</td>
+<td>#N/B</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900122</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>punt in oud polisnr (<code>10.22</code>)</td>
+</tr>
+<tr>
+<td>P23</td>
+<td>10-23</td>
+<td>Goed</td>
+<td>#N/B</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900123</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>streepje in PROV; spatie achter oud polisnr telt nooit</td>
+</tr>
+<tr>
+<td>P24</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>–</td>
+<td>oud polisnr <code>-</code>, <code>0000</code>, <code>n.v.t.</code>, <code>Nieuw</code>, <code>x</code> → allemaal plaatsvervanger</td>
+</tr>
+<tr>
+<td>P25</td>
+<td>1251 / 1252 / 1253 / 1254</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>— / Goed / Goed / —</td>
+<td>1</td>
+<td>90121 / 90122 / 90123 / 90124</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>PROV-reden <code>040</code> (weg), <code>4</code> (actief), <code>1234</code> (actief), <code>49 einde</code> (weg)</td>
+</tr>
+<tr>
+<td>P26</td>
+<td>1261 / 1262 / 1263</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>90261 / 90262 / 90263</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>datums <code>2019-07-01</code> → 01-07-2019, <code>05/06/19</code> → 05-06-2019, <code>31-2-2020</code> → blijft tekst</td>
+</tr>
+<tr>
+<td>P27</td>
+<td>1027</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900129</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>per agent: label "3 – Agent Oost" (eerste niet-lege omschrijving)</td>
+</tr>
+<tr>
+<td>P28</td>
+<td>1028</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900281</td>
+<td>Kantoor 5</td>
+<td>2 (met reden: 1)</td>
+<td>eerst actieve regel, later losse regel met reden 43 → blijft in de uitkomst én telt als geroyeerd</td>
+</tr>
+<tr>
+<td>P29</td>
+<td>1029</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900291</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td>volmacht: eerste record "Royement", later losse actieve regel → telt</td>
+</tr>
+<tr>
+<td>P30</td>
+<td>AB1030</td>
+<td>Goed</td>
+<td>#N/B</td>
+<td>Goed</td>
+<td>Goed</td>
+<td>1</td>
+<td>900130</td>
+<td>Kantoor 5</td>
+<td>1</td>
+<td><code>ab.1030</code> vs <code>AB1030</code></td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="122-totalen-van-de-volledige-testset">12.2 Totalen van de volledige testset</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Run</th>
+<th>Instelling</th>
+<th>PROV-polissen</th>
+<th>Dubbel lopend</th>
+<th>Goed</th>
+<th>Checken</th>
+<th>#N/B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>C1</td>
+<td>slim, geroyeerd overslaan (standaard)</td>
+<td>1.479</td>
+<td>527</td>
+<td>372</td>
+<td>155</td>
+<td>952</td>
+</tr>
+<tr>
+<td>C2</td>
+<td>exact, geroyeerd overslaan</td>
+<td>1.479</td>
+<td>425</td>
+<td>260</td>
+<td>165</td>
+<td>1.054</td>
+</tr>
+<tr>
+<td>C3</td>
+<td>slim, geroyeerd niet overslaan</td>
+<td>1.479</td>
+<td>757</td>
+<td>575</td>
+<td>182</td>
+<td>722</td>
+</tr>
+<tr>
+<td>C4</td>
+<td>exact, geroyeerd niet overslaan</td>
+<td>1.479</td>
+<td>614</td>
+<td>404</td>
+<td>210</td>
+<td>865</td>
+</tr>
+<tr>
+<td>C5</td>
+<td>PROCO met reden + kantoorcode, standaard</td>
+<td>842</td>
+<td>324</td>
+<td>233</td>
+<td>91</td>
+<td>518</td>
+</tr>
+<tr>
+<td>C6</td>
+<td>als C5 + correcties: "herstel royement" → geroyeerd, "royement door client" → actief, "4" → geroyeerd</td>
+<td>603</td>
+<td>221</td>
+<td>162</td>
+<td>59</td>
+<td>382</td>
+</tr>
+<tr>
+<td>C7</td>
+<td>als C1, splitsen per agent</td>
+<td>1.479</td>
+<td>527</td>
+<td>372</td>
+<td>155</td>
+<td>952</td>
+</tr>
+<tr>
+<td>C8</td>
+<td>als C1 + PROV van 01-01-2010 t/m 31-12-2020 + volmacht vanaf 01-01-2020</td>
+<td>55</td>
+<td>55</td>
+<td>46</td>
+<td>9</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Tellers bij C1:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Teller</th>
+<th>Waarde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>vol_regels</td>
+<td>6.437</td>
+</tr>
+<tr>
+<td>vol_regels_met_oud_polisnr</td>
+<td>3.083</td>
+</tr>
+<tr>
+<td>vol_regels_plaatsvervanger</td>
+<td>2.154</td>
+</tr>
+<tr>
+<td>vol_records_met_oud_polisnr</td>
+<td>1.357</td>
+</tr>
+<tr>
+<td>vol_records_geroyeerd</td>
+<td>586</td>
+</tr>
+<tr>
+<td>prov_regels</td>
+<td>3.117</td>
+</tr>
+<tr>
+<td>prov_regels_zonder_polisnr</td>
+<td>122</td>
+</tr>
+<tr>
+<td>prov_polissen</td>
+<td>1.479</td>
+</tr>
+</tbody>
+</table></div>
+<p>Bij C5 is daarnaast <code>prov_polissen_geroyeerd</code> = 681.</p>
+<p>Per kantoor bij C1:</p>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Kantoor</th>
+<th>PROV-polissen</th>
+<th>Dubbel lopend</th>
+<th>Goed</th>
+<th>Checken</th>
+<th>#N/B</th>
+<th>%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kantoor 12</td>
+<td>318</td>
+<td>121</td>
+<td>84</td>
+<td>37</td>
+<td>197</td>
+<td>38,1</td>
+</tr>
+<tr>
+<td>Kantoor 5</td>
+<td>346</td>
+<td>142</td>
+<td>105</td>
+<td>37</td>
+<td>204</td>
+<td>41,0</td>
+</tr>
+<tr>
+<td>Kantoor 7</td>
+<td>318</td>
+<td>129</td>
+<td>90</td>
+<td>39</td>
+<td>189</td>
+<td>40,6</td>
+</tr>
+<tr>
+<td>Kantoor 9</td>
+<td>320</td>
+<td>125</td>
+<td>86</td>
+<td>39</td>
+<td>195</td>
+<td>39,1</td>
+</tr>
+<tr>
+<td>Onbekend</td>
+<td>177</td>
+<td>10</td>
+<td>7</td>
+<td>3</td>
+<td>167</td>
+<td>5,6</td>
+</tr>
+</tbody>
+</table></div>
+<p>Een SQL-implementatie die hier op uitkomt, rekent op deze testset hetzelfde als het dashboard.</p>
+<hr />
+<h2 id="13-hoe-dit-is-gecontroleerd">13. Hoe dit is gecontroleerd</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Controle</th>
+<th>Wat</th>
+<th>Uitkomst</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Volledig, per polis</strong></td>
+<td>Dashboard headless gedraaid (Chromium) op de testset, met 8 instellingen (C1–C8); Excel-export + KPI's + tellers vergeleken met <code>01_referentie_duckdb.sql</code></td>
+<td><strong>Alles gelijk</strong>: elke polis, elke kolom (28–29), KPI's, aantallen per groep en alle tellers</td>
+</tr>
+<tr>
+<td><strong>Werkt de vergelijking?</strong></td>
+<td>Twee bewuste fouten in een kopie van de SQL (geen "zelfde relatie eerst"; geen voorloopnullen weghalen)</td>
+<td>Beide gevonden, met de juiste polissen</td>
+</tr>
+<tr>
+<td><strong>Hulpfuncties</strong></td>
+<td>De functies uit de HTML zelf (Node), de DuckDB-macro's en een letterlijke nabouw van de T-SQL-functies, op 13.228 waarden (sleutels, plaatsvervangers, redenen, datums)</td>
+<td><strong>0 verschillen</strong>, na twee correcties in de datumregel (jaar &lt; 100 bij 4 cijfers; <code>20190101.0</code>)</td>
+</tr>
+<tr>
+<td><strong>T-SQL-syntax</strong></td>
+<td>Alle batches en alle 53 expressies in de functies door de T-SQL-parser van sqlglot</td>
+<td>De rekenbatch (27 statements) en alle 53 expressies: zonder fouten. De functies als geheel kan sqlglot niet lezen (het mist procedurele T-SQL, ook bij geldige voorbeelden)</td>
+</tr>
+<tr>
+<td><strong>Inlezen</strong></td>
+<td>DuckDB <code>read_csv</code> uit het voorbeeld vs. regel-voor-regel inlezen</td>
+<td>Zelfde 6.437 regels, zelfde volgorde en waarden</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Niet gedaan:</strong> het T-SQL-script is niet op een echte SQL Server uitgevoerd (die is hier niet beschikbaar). Draai daarom eerst de testset (H12) erdoorheen. Alle scripts staan in <a href="https://github.com/larsvegelin/nightfind/blob/claude/peaceful-mayer-n0o90y/docs/dubbel-lopend/test/README.md"><code>test/</code></a>.</p>
+<hr />
+<h2 id="14-de-sql-gebruiken">14. De SQL gebruiken</h2>
+<h3 id="141-bestanden">14.1 Bestanden</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Bestand</th>
+<th>Voor</th>
+<th>Status</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sql/01_referentie_duckdb.sql</code></td>
+<td>DuckDB 1.x/2.x; ook bruikbaar als leesbare specificatie</td>
+<td>getest (H13)</td>
+</tr>
+<tr>
+<td><code>sql/02_sqlserver_tsql.sql</code></td>
+<td>SQL Server 2017+ (TRIM/CONCAT_WS/STRING_AGG)</td>
+<td>afgeleid; hulpfuncties getest; niet uitgevoerd</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="142-stappen--objecten">14.2 Stappen → objecten</h3>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Stap</th>
+<th>DuckDB (view)</th>
+<th>SQL Server (#tabel)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Instellingen</td>
+<td><code>dl_param</code>, <code>dl_reden_override</code></td>
+<td><code>DECLARE @…</code>, <code>dbo.dl_reden_override</code></td>
+</tr>
+<tr>
+<td>Brondata</td>
+<td><code>stg_vocol</code>, <code>stg_proco</code></td>
+<td><code>dbo.stg_vocol</code>, <code>dbo.stg_proco</code></td>
+</tr>
+<tr>
+<td>1 Opschonen VOCOL</td>
+<td><code>dl_vol_regels</code></td>
+<td><code>#vol_regels</code></td>
+</tr>
+<tr>
+<td>6.2 Kantoor per relatie</td>
+<td><code>dl_rel_kantoor</code></td>
+<td><code>#rel_kantoor</code></td>
+</tr>
+<tr>
+<td>6.3 Agentomschrijving</td>
+<td><code>dl_agent_oms</code></td>
+<td><code>#agent_oms</code></td>
+</tr>
+<tr>
+<td>6.4–6.5 Records + geroyeerd</td>
+<td><code>dl_vol_records</code></td>
+<td><code>#vol_records</code></td>
+</tr>
+<tr>
+<td>6.6 Zoekindex</td>
+<td><code>dl_vol_index</code></td>
+<td><code>#vol_index</code></td>
+</tr>
+<tr>
+<td>1 Opschonen PROCO</td>
+<td><code>dl_prov_regels</code></td>
+<td><code>#prov_regels</code></td>
+</tr>
+<tr>
+<td>7 Records + geroyeerd</td>
+<td><code>dl_prov_records</code></td>
+<td><code>#prov_records</code></td>
+</tr>
+<tr>
+<td>7 Eén rij per polis</td>
+<td><code>dl_prov_polissen</code></td>
+<td><code>#prov_polissen</code></td>
+</tr>
+<tr>
+<td>8 Treffers</td>
+<td><code>dl_treffers</code>, <code>dl_treffers_per_polis</code></td>
+<td><code>#treffers</code>, <code>#treffers_per_polis</code></td>
+</tr>
+<tr>
+<td>8–9 Uitkomst</td>
+<td><code>dl_resultaat</code></td>
+<td><code>#resultaat</code></td>
+</tr>
+<tr>
+<td>10.1 Datumfilters</td>
+<td><code>dl_resultaat_gefilterd</code></td>
+<td>6a</td>
+</tr>
+<tr>
+<td>10.3 KPI's</td>
+<td><code>dl_kpi</code></td>
+<td>6b</td>
+</tr>
+<tr>
+<td>10.4 Tellers</td>
+<td><code>dl_tellers</code></td>
+<td>6c</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="143-inlezen">14.3 Inlezen</h3>
+<ul>
+<li><strong><code>bronregel</code> is verplicht:</strong> dat is het regelnummer in het bestand (kopregel = 1). Zonder bestandsvolgorde is "de eerste" niet te bepalen.<ul>
+<li>In SQL Server: <code>IDENTITY(2,1)</code> + <code>BULK INSERT</code> via een view (voorbeeld in het script).</li>
+<li>In DuckDB: <code>read_csv</code> + <code>row_number() OVER ()</code> met <code>threads = 1</code> (voorbeeld in het script).</li>
+</ul>
+</li>
+<li><strong>Tekst laden:</strong> laad alles als tekst, tab-gescheiden, <strong>zonder tekstscheidingsteken</strong>, kopregel overslaan.</li>
+<li><strong>Tekenset:</strong> UTF-8 = <code>CODEPAGE = '65001'</code>; Windows-1252 = <code>CODEPAGE = '1252'</code>; UTF-16 = <code>DATAFILETYPE = 'widechar'</code>.</li>
+<li><strong>Optionele PROCO-kolommen:</strong> Wijzigingsreden en Kantoorcode mogen NULL zijn.</li>
+</ul>
+<h3 id="144-draaien">14.4 Draaien</h3>
+<p><strong>DuckDB:</strong></p>
+<div class="code"><button type="button" class="copy">Kopieer</button><pre><code class="sql">-- brontabellen vullen, dan:
+.read sql/01_referentie_duckdb.sql
+UPDATE dl_param SET slim = TRUE, royed_overslaan = TRUE, splits_per = 'kantoor';
+SELECT * FROM dl_resultaat_gefilterd WHERE status &lt;&gt; 'nb' ORDER BY rij_prov;  -- dubbel lopend
+SELECT * FROM dl_kpi ORDER BY groep = 'Totaal', groep;
+SELECT * FROM dl_tellers;
+</code></pre></div>
+<p><strong>SQL Server:</strong></p>
+<ol>
+<li>Voer het script één keer uit: dit maakt de tabellen en functies.</li>
+<li>Vul <code>dbo.stg_vocol</code> en <code>dbo.stg_proco</code>.</li>
+<li>Pas de <code>DECLARE</code>-regels onder "0. Instellingen" aan en voer het deel vanaf daar uit.</li>
+</ol>
+<p>Je krijgt drie resultaten: lijst, KPI's, tellers.</p>
+<h3 id="145-andere-sql-dialecten">14.5 Andere SQL-dialecten</h3>
+<ul>
+<li><strong>PostgreSQL:</strong><ul>
+<li><code>CREATE MACRO</code> wordt <code>CREATE FUNCTION … LANGUAGE sql IMMUTABLE</code>;</li>
+<li><code>regexp_matches(x, p)</code> wordt <code>x ~ p</code>; <code>arg_min(a, b)</code> wordt <code>(array_agg(a ORDER BY b))[1]</code>;</li>
+<li><code>try_cast</code> vervang je door een functie met een uitzondering;</li>
+<li><code>regexp_replace(…, 'g')</code> en <code>string_agg(… ORDER BY …)</code> werken hetzelfde.</li>
+</ul>
+</li>
+<li><strong>Snowflake/BigQuery:</strong> vergelijkbaar. Let op hoe regex-flags en <code>try_to_date</code> werken.</li>
+</ul>
+<h3 id="146-prestaties">14.6 Prestaties</h3>
+<ul>
+<li><strong>Sleutels één keer uitrekenen:</strong> het script zet tussenresultaten in tabellen en maakt indexen op <code>oud_sleutel</code> en <code>pol_sleutel</code>.</li>
+<li><strong>Scalar functions (SQL Server):</strong> die worden pas vanaf SQL Server 2019 <em>inlined</em>. <code>dl_alfanum</code> (de plaatsvervanger-test) gebruikt een lus en is de traagste. Wil je meer snelheid, maak dan een berekende kolom of draai de test alleen op niet-lege <code>polisnr_oude_mij</code>; dat laatste doet het script al.</li>
+<li><strong>Gemeten (DuckDB):</strong> 643.700 VOCOL-regels + 93.510 PROCO-regels kosten ongeveer 2 seconden voor de uitkomst en KPI's, en 4 seconden voor de tellers, op 4 processorkernen. Voor SQL Server is niet gemeten.</li>
+</ul>
+<hr />
+<h2 id="15-randgevallen-en-bewuste-keuzes">15. Randgevallen en bewuste keuzes</h2>
+<ol>
+<li>
+<p><strong>"Eerste" = eerste in het bestand.</strong> Dat bepaalt:</p>
+<ul>
+<li>welke volmachtpolis getoond wordt bij meerdere treffers;</li>
+<li>welk PROV-record de gegevens levert;</li>
+<li>welk kantoor bij een relatie hoort;</li>
+<li>welke agentomschrijving geldt.</li>
+</ul>
+<p>Zonder <code>bronregel</code> is dit niet reproduceerbaar.</p>
+</li>
+<li>
+<p><strong>Samenvoegen alleen bij opeenvolgende regels</strong>, en hoofdlettergevoelig op de opgeschoonde tekst. Niet-opeenvolgende dubbele regels worden later toch ontdubbeld (op sleutel). Het verschil zit alleen in de tellers en in welk record "het eerste" is.</p>
+</li>
+<li><strong>Geroyeerd per record, niet per polis</strong> (H7, P28 en P29). Wil je in SQL liever per polis beslissen ("geroyeerd als het eerste record geroyeerd is"), dan wijkt de uitkomst alleen af bij polissen met verschillende redenen per regel. Leg dat dan vast als bewuste afwijking.</li>
+<li><strong>Getoonde relatie van een volmachtpolis = die van het eerste record.</strong> Staat dezelfde volmachtpolis met verschillende relatienummers in VOCOL, dan telt alleen de eerste.</li>
+<li><strong>Kantoor via de relatie uit alle VOCOL-regels</strong>, ook regels zonder oud polisnummer en geroyeerde regels.</li>
+<li><strong>Plaatsvervangers en datums:</strong><ul>
+<li>een plaatsvervanger wordt herkend op de <em>A-Z/0-9-inhoud</em>, dus <code>N/A</code> = <code>NA</code> en <code>Nieuw!</code> = <code>NIEUW</code>;</li>
+<li>letters met accent tellen daarbij niet mee, <code>É</code> valt weg;</li>
+<li>jaartallen onder 100 in een datum worden aangevuld (<code>1-1-0049</code> → 2049);</li>
+<li>Excel-serienummers worden zonder jaartalcontrole omgerekend: <code>1132019</code> geeft een datum in het jaar 4999. Komt in ANVA-exports niet voor.</li>
+</ul>
+</li>
+<li><strong>SQL Server-specifiek:</strong><ul>
+<li><code>dbo.dl_t</code> maakt van een harde spatie of tab <em>in</em> een waarde een gewone spatie; het dashboard laat die binnenin staan. Alleen relevant in de stand "exact";</li>
+<li><code>UPPER('ß')</code> blijft <code>ß</code> (in JavaScript wordt het <code>SS</code>);</li>
+<li>vergelijkingen gebruiken <code>Latin1_General_BIN2</code>, zodat een hoofdletter- of accentongevoelige databasecollatie de uitkomst niet verandert.</li>
+</ul>
+</li>
+<li><strong>De Excel "X.ZOEKEN" geeft #N/B als niets gevonden wordt.</strong> In het dashboard en in de SQL is dat de status <code>nb</code>, met de tekst <code>#N/B</code>.</li>
+<li><strong>Relatienummer kolom B</strong> van PROCO wordt nergens gebruikt; alleen kolom C (zoals in de oorspronkelijke formule).</li>
+<li><strong>Een PROV-polis zonder treffer</strong> heeft geen volmachtgegevens. Bij een ingesteld volmacht-datumfilter valt hij dus altijd weg.</li>
+</ol>
+<hr />
+<h2 id="16-verschillen-met-de-oorspronkelijke-excel">16. Verschillen met de oorspronkelijke Excel</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Onderwerp</th>
+<th>Excel (X.ZOEKEN + ALS)</th>
+<th>Dashboard / SQL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Per wat</td>
+<td>per regel (dekkingsregels geven dubbelen)</td>
+<td>per polis (één uitkomst per PROV-polis)</td>
+</tr>
+<tr>
+<td>Meerdere treffers</td>
+<td>alleen de eerste telt</td>
+<td>Goed zodra één treffer dezelfde relatie heeft; aantal treffers zichtbaar</td>
+</tr>
+<tr>
+<td>Vergelijken</td>
+<td>exact, getal ≠ tekst</td>
+<td>als tekst; "slim" negeert spaties, leestekens en voorloopnullen</td>
+</tr>
+<tr>
+<td>"onbekend" als oud polisnr</td>
+<td>telt mee</td>
+<td>genegeerd (plaatsvervanger)</td>
+</tr>
+<tr>
+<td>Geroyeerd</td>
+<td>geen filter</td>
+<td>wijzigingsreden 40 t/m 49 wordt overgeslagen (aan/uit)</td>
+</tr>
+<tr>
+<td>Kantoor</td>
+<td>niet aanwezig</td>
+<td>via de relatie, anders de gevonden volmachtpolis</td>
+</tr>
+<tr>
+<td>Kolomindeling PROV</td>
+<td>met "Komt dubbel voor" in E</td>
+<td>.exp zonder die kolom; herkenning op kolomnaam</td>
+</tr>
+</tbody>
+</table></div>
+<hr />
+<h2 id="17-begrippen">17. Begrippen</h2>
+<div class="scroll"><table>
+<thead>
+<tr>
+<th>Begrip</th>
+<th>Betekenis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>VOCOL</strong></td>
+<td>ANVA-selectie van de volmacht</td>
+</tr>
+<tr>
+<td><strong>PROCO</strong></td>
+<td>ANVA-selectie van de provinciale polissen</td>
+</tr>
+<tr>
+<td><strong>Oud polisnummer</strong></td>
+<td>VOCOL-veld "Polisnr. oude mij.": het polisnummer bij de vorige maatschappij</td>
+</tr>
+<tr>
+<td><strong>Dubbel lopend</strong></td>
+<td>de PROV-polis staat als oud polisnummer bij een volmachtpolis, en beide zijn actief</td>
+</tr>
+<tr>
+<td><strong>Goed</strong></td>
+<td>dubbel lopend, zelfde relatienummer: zeker dezelfde klant</td>
+</tr>
+<tr>
+<td><strong>Checken</strong></td>
+<td>dubbel lopend, ander relatienummer: handmatig nakijken</td>
+</tr>
+<tr>
+<td><strong>#N/B</strong></td>
+<td>niet gevonden: loopt niet dubbel</td>
+</tr>
+<tr>
+<td><strong>Sleutel</strong></td>
+<td>genormaliseerde waarde om nummers te vergelijken (H5)</td>
+</tr>
+<tr>
+<td><strong>Plaatsvervanger</strong></td>
+<td>waarde in het oude-polisnummerveld die geen nummer is ("onbekend", "n.v.t.", …)</td>
+</tr>
+<tr>
+<td><strong>Record</strong></td>
+<td>één of meer opeenvolgende regels van dezelfde polis, samengevoegd</td>
+</tr>
+<tr>
+<td><strong>Treffer</strong></td>
+<td>een unieke volmachtpolis waarvan het oude polisnummer gelijk is aan het PROV-polisnummer</td>
+</tr>
+<tr>
+<td><strong>Geroyeerd</strong></td>
+<td>wijzigingsreden 40 t/m 49 (of omschrijving met "royement"): polis loopt niet meer</td>
+</tr>
+<tr>
+<td><strong>bronregel</strong></td>
+<td>regelnummer in het .exp-bestand; bepaalt "de eerste"</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="sql-duckdb">SQL: referentie (DuckDB)</h2><p>Getest tegen het dashboard: per polis en per kolom gelijk op 8 instellingen. <span class="muted">(493 regels, ook in de repo: <a href="https://github.com/larsvegelin/nightfind/blob/claude/peaceful-mayer-n0o90y/docs/dubbel-lopend/sql/01_referentie_duckdb.sql">sql/01_referentie_duckdb.sql</a>)</span></p><div class="code big"><button type="button" class="copy">Kopieer alles</button><pre><code>/* =========================================================================
+   DUBBEL LOPEND – PROV × VOLMACHT
+   Referentie-implementatie in DuckDB (1.x / 2.x)
+   -------------------------------------------------------------------------
+   Deze SQL doet exact wat het HTML-dashboard (dubbel-lopend-check.html)
+   doet. Hij is per polis vergeleken met de Excel-export van het dashboard
+   op 8 combinaties van instellingen (zie ../README.md, hoofdstuk 12).
+
+   Opbouw (de nummers verwijzen naar de stappen in README.md):
+     0  instellingen + handmatige redencorrecties
+     1  brontabellen (één rij per regel uit het .exp-bestand)
+     2  hulpfuncties: opschonen, sleutel, plaatsvervanger, royement, datum
+     3  VOCOL: regels → kantoor per relatie → records → zoekindex
+     4  PROCO: regels → records → één rij per polis
+     5  koppelen + uitkomst (Goed / Checken / #N/B) + kantoor/agent
+     6  filters, KPI&#x27;s en tellers
+   ========================================================================= */
+
+
+-- -------------------------------------------------------------------------
+-- 0. Instellingen (dezelfde knoppen als in het dashboard)
+-- -------------------------------------------------------------------------
+CREATE OR REPLACE TABLE dl_param (
+    slim            BOOLEAN NOT NULL,  -- vinkje &quot;Negeer spaties, punten, streepjes en voorloopnullen&quot; (standaard aan)
+    royed_overslaan BOOLEAN NOT NULL,  -- vinkje &quot;Geroyeerde polissen overslaan&quot; (standaard aan)
+    splits_per      VARCHAR NOT NULL,  -- &#x27;kantoor&#x27; (standaard) of &#x27;agent&#x27;
+    prov_van DATE, prov_tm DATE,       -- filter Ingangsdatum PROV, grenzen inclusief; NULL = geen grens
+    vol_van  DATE, vol_tm  DATE        -- filter Ingangsdatum volmacht (van de getoonde volmachtpolis)
+);
+INSERT INTO dl_param VALUES (TRUE, TRUE, &#x27;kantoor&#x27;, NULL, NULL, NULL, NULL);
+
+-- Handmatige correcties op wijzigingsredenen (de klikbare redenen in het dashboard).
+-- Leeg = de standaardregel geldt (code 40 t/m 49 of een omschrijving met &quot;royement&quot;).
+CREATE OR REPLACE TABLE dl_reden_override (
+    reden_sleutel VARCHAR PRIMARY KEY,  -- dl_reden_sleutel(reden): kleine letters, spaties samengevoegd
+    geroyeerd     BOOLEAN NOT NULL
+);
+
+
+-- -------------------------------------------------------------------------
+-- 1. Brontabellen: één rij per regel uit het .exp-bestand, alles als tekst.
+--    bronregel = regelnummer in het bestand (kopregel = 1, eerste data = 2).
+--    De volgorde is nodig: &quot;eerste&quot; betekent overal &quot;eerste in het bestand&quot;.
+-- -------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS stg_vocol (
+    bronregel         INTEGER NOT NULL,
+    kantoorcode       VARCHAR,  -- A  Relatie-&gt;Kantoorcode
+    agent             VARCHAR,  -- B  Relatie-&gt;Agent op relatienivo (code)
+    agent_oms         VARCHAR,  -- C  RelatieOms-&gt;Agent op relatienivo (omschrijving)
+    relatienummer     VARCHAR,  -- D  Relatie-&gt;Relatienummer
+    naam              VARCHAR,  -- E  Relatie-&gt;Voorletters/voorvoegsels/achternaam
+    polisnummer       VARCHAR,  -- F  Polis-&gt;Polisnummer
+    maatschappij      VARCHAR,  -- G  Polis-&gt;Maatschappij (omschrijving)
+    branche_code      VARCHAR,  -- H  Polis-&gt;Branche (code)
+    branche           VARCHAR,  -- I  Polis-&gt;Branche (omschrijving)
+    wijzigingsreden   VARCHAR,  -- J  Polis-&gt;Wijzigingsreden (omschrijving; een code mag ook)
+    ingangsdatum      VARCHAR,  -- K  Polis-&gt;Ingangsdatum
+    wijzigingsdatum   VARCHAR,  -- L
+    premievervaldatum VARCHAR,  -- M
+    hoofdvervaldatum  VARCHAR,  -- N
+    incassobedrag     VARCHAR,  -- O
+    opmaakdatum       VARCHAR,  -- P
+    medewerker        VARCHAR,  -- Q
+    wacht_jn          VARCHAR,  -- R
+    medewerker_2      VARCHAR,  -- S
+    dekking           VARCHAR,  -- T  Dekking-&gt;Dekking (één regel per dekking!)
+    polisnr_oude_mij  VARCHAR   -- U  Polis-&gt;Polisnr. oude mij.
+);
+
+CREATE TABLE IF NOT EXISTS stg_proco (
+    bronregel             INTEGER NOT NULL,
+    ingangsdatum          VARCHAR,  -- A  Polis-&gt;Ingangsdatum
+    relatienummer_b       VARCHAR,  -- B  Relatie-&gt;Relatienummer (wordt niet gebruikt)
+    relatienummer         VARCHAR,  -- C  Relatie-&gt;Relatienummer (deze wordt vergeleken)
+    polisnummer           VARCHAR,  -- D  Polis-&gt;Polisnummer (deze wordt opgezocht)
+    voorletters           VARCHAR,  -- E
+    voorvoegsels          VARCHAR,  -- F
+    achternaam            VARCHAR,  -- G
+    straat                VARCHAR,  -- H
+    huisnummer            VARCHAR,  -- I
+    huisnummer_toevoeging VARCHAR,  -- J
+    postcode              VARCHAR,  -- K
+    woonplaats            VARCHAR,  -- L
+    geboortedatum         VARCHAR,  -- M
+    agent                 VARCHAR,  -- N  Relatie-&gt;Agent op relatienivo
+    branche               VARCHAR,  -- O  PolisOms-&gt;Branche
+    maatschappij          VARCHAR,  -- P  PolisOms-&gt;Maatschappij
+    hoofdvervaldatum      VARCHAR,  -- Q
+    termijn               VARCHAR,  -- R
+    verzekerd_bedrag      VARCHAR,  -- S
+    gewicht               VARCHAR,  -- T
+    kenteken              VARCHAR,  -- U
+    meldcode              VARCHAR,  -- V
+    kilometrage           VARCHAR,  -- W
+    cataloguswaarde       VARCHAR,  -- X
+    dagwaarde             VARCHAR,  -- Y
+    bruto_premie          VARCHAR,  -- Z
+    netto_premie          VARCHAR,  -- AA
+    assurantiebelasting   VARCHAR,  -- AB
+    incassobedrag         VARCHAR,  -- AC
+    bm_terugvaltrede      VARCHAR,  -- AD
+    gezinssamenstelling   VARCHAR,  -- AE
+    dekking_1             VARCHAR,  -- AF DekkingOms-&gt;Dekking 1
+    polis_dekking_1       VARCHAR,  -- AG PolisOms-&gt;Dekking 1
+    soort_relatie         VARCHAR,  -- AH
+    polisnr_oude_mij      VARCHAR,  -- AI (wordt niet gebruikt)
+    wijzigingsreden       VARCHAR,  -- OPTIONEEL: staat niet in de standaard PROCO-selectie (dan NULL laten)
+    kantoorcode           VARCHAR   -- OPTIONEEL: staat niet in de standaard PROCO-selectie (dan NULL laten)
+);
+
+/* Voorbeeld: .exp-bestand direct inlezen (tab-gescheiden, zonder tekstscheidingsteken).
+   Zet threads op 1 zodat row_number() de bestandsvolgorde volgt.
+
+   SET threads = 1;
+   INSERT INTO stg_vocol
+   SELECT row_number() OVER () + 1, *
+   FROM read_csv(&#x27;VOCOL.exp&#x27;, delim = &#x27;\t&#x27;, header = false, skip = 1, quote = &#x27;&#x27;, escape = &#x27;&#x27;,
+                 all_varchar = true, null_padding = true, columns = {
+       &#x27;a&#x27;:&#x27;VARCHAR&#x27;,&#x27;b&#x27;:&#x27;VARCHAR&#x27;,&#x27;c&#x27;:&#x27;VARCHAR&#x27;,&#x27;d&#x27;:&#x27;VARCHAR&#x27;,&#x27;e&#x27;:&#x27;VARCHAR&#x27;,&#x27;f&#x27;:&#x27;VARCHAR&#x27;,&#x27;g&#x27;:&#x27;VARCHAR&#x27;,
+       &#x27;h&#x27;:&#x27;VARCHAR&#x27;,&#x27;i&#x27;:&#x27;VARCHAR&#x27;,&#x27;j&#x27;:&#x27;VARCHAR&#x27;,&#x27;k&#x27;:&#x27;VARCHAR&#x27;,&#x27;l&#x27;:&#x27;VARCHAR&#x27;,&#x27;m&#x27;:&#x27;VARCHAR&#x27;,&#x27;n&#x27;:&#x27;VARCHAR&#x27;,
+       &#x27;o&#x27;:&#x27;VARCHAR&#x27;,&#x27;p&#x27;:&#x27;VARCHAR&#x27;,&#x27;q&#x27;:&#x27;VARCHAR&#x27;,&#x27;r&#x27;:&#x27;VARCHAR&#x27;,&#x27;s&#x27;:&#x27;VARCHAR&#x27;,&#x27;t&#x27;:&#x27;VARCHAR&#x27;,&#x27;u&#x27;:&#x27;VARCHAR&#x27;});
+   (idem voor stg_proco met 35 kolommen + NULL, NULL voor de optionele kolommen)
+*/
+
+
+-- -------------------------------------------------------------------------
+-- 2. Hulpfuncties
+-- -------------------------------------------------------------------------
+-- 2a. Opschonen: spaties (ook harde spatie) aan begin en eind weg; NULL wordt &#x27;&#x27;.
+CREATE OR REPLACE MACRO dl_t(x) AS
+    coalesce(regexp_replace(x, &#x27;^[\s\x{00A0}]+|[\s\x{00A0}]+$&#x27;, &#x27;&#x27;, &#x27;g&#x27;), &#x27;&#x27;);
+
+-- 2b. Vergelijkingssleutel voor polis- en relatienummers.
+--     exact: hoofdletters;  slim: ook spaties . - / _ , weg en voorloopnullen weg (&#x27;000&#x27; wordt &#x27;0&#x27;).
+CREATE OR REPLACE MACRO dl_slim_basis(x) AS
+    regexp_replace(upper(dl_t(x)), &#x27;[\s\x{00A0}.\-/_,]&#x27;, &#x27;&#x27;, &#x27;g&#x27;);
+CREATE OR REPLACE MACRO dl_sleutel(x, slim) AS CASE
+    WHEN dl_t(x) = &#x27;&#x27; THEN &#x27;&#x27;
+    WHEN NOT slim THEN upper(dl_t(x))
+    WHEN regexp_matches(dl_slim_basis(x), &#x27;^0+$&#x27;) THEN &#x27;0&#x27;
+    ELSE ltrim(dl_slim_basis(x), &#x27;0&#x27;)
+END;
+
+-- 2c. Plaatsvervanger in &quot;Polisnr. oude mij.&quot; (geen echt polisnummer).
+--     Hoofdletters, alles behalve A-Z en 0-9 weg; dan leeg, alleen nullen, of een woord uit de lijst.
+CREATE OR REPLACE MACRO dl_alfanum(x) AS
+    regexp_replace(upper(coalesce(x, &#x27;&#x27;)), &#x27;[^A-Z0-9]&#x27;, &#x27;&#x27;, &#x27;g&#x27;);
+CREATE OR REPLACE MACRO dl_is_plaatsvervanger(x) AS (
+       dl_alfanum(x) = &#x27;&#x27;
+    OR regexp_matches(dl_alfanum(x), &#x27;^0+$&#x27;)
+    OR dl_alfanum(x) IN (&#x27;ONBEKEND&#x27;, &#x27;ONB&#x27;, &#x27;NVT&#x27;, &#x27;NB&#x27;, &#x27;NA&#x27;, &#x27;GEEN&#x27;, &#x27;NIETBEKEND&#x27;, &#x27;NIETVANTOEPASSING&#x27;,
+                         &#x27;LEEG&#x27;, &#x27;NIHIL&#x27;, &#x27;NONE&#x27;, &#x27;NULL&#x27;, &#x27;NIEUW&#x27;, &#x27;X&#x27;, &#x27;XX&#x27;, &#x27;XXX&#x27;)
+);
+
+-- 2d. Wijzigingsreden → geroyeerd?
+--     Begint de reden met een getal van hoogstens 3 cijfers (voorloopnullen tellen niet): geroyeerd als 40 t/m 49.
+--     Anders tekst: &#x27;herstel&#x27;/&#x27;ongedaan&#x27;/&#x27;terugdraai&#x27; = actief; &#x27;royement&#x27;/&#x27;royering&#x27;/&#x27;geroyeerd&#x27;/&#x27;royeren&#x27; = geroyeerd.
+CREATE OR REPLACE MACRO dl_reden_sleutel(x) AS
+    lower(regexp_replace(dl_t(x), &#x27;[\s\x{00A0}]+&#x27;, &#x27; &#x27;, &#x27;g&#x27;));
+CREATE OR REPLACE MACRO dl_reden_cijfers(x) AS
+    regexp_extract(dl_t(x), &#x27;^([0-9]+)&#x27;, 1);
+CREATE OR REPLACE MACRO dl_reden_standaard(x) AS CASE
+    WHEN dl_reden_cijfers(x) &lt;&gt; &#x27;&#x27; AND length(ltrim(dl_reden_cijfers(x), &#x27;0&#x27;)) &lt;= 3
+        THEN CAST(coalesce(nullif(ltrim(dl_reden_cijfers(x), &#x27;0&#x27;), &#x27;&#x27;), &#x27;0&#x27;) AS INTEGER) BETWEEN 40 AND 49
+    WHEN regexp_matches(lower(dl_t(x)), &#x27;herstel|ongedaan|terugdraai&#x27;) THEN FALSE
+    ELSE regexp_matches(lower(dl_t(x)), &#x27;royement|royering|geroyeerd|royeren&#x27;)
+END;
+
+-- 2e. Datum lezen zoals het dashboard (anders NULL; de tekst blijft dan apart bewaard).
+CREATE OR REPLACE MACRO dl_ymd(y, m, d) AS
+    CASE WHEN y BETWEEN 1900 AND 2200 THEN try_cast(printf(&#x27;%04d-%02d-%02d&#x27;, y, m, d) AS DATE) END;
+CREATE OR REPLACE MACRO dl_datum(x) AS coalesce(
+    -- 1) d-m-jjjj of d-m-jj (scheiding - / . of spatie), eventueel gevolgd door een tijd;
+    --    jaar &lt; 100 (ook &#x27;0049&#x27;): &lt; 50 wordt 20jj, anders 19jj
+    CASE WHEN regexp_matches(dl_t(x), &#x27;^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})(?:\D.*)?$&#x27;) THEN dl_ymd(
+        CASE WHEN CAST(regexp_extract(dl_t(x), &#x27;^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})(?:\D.*)?$&#x27;, 3) AS INTEGER) &lt; 100
+             THEN CAST(regexp_extract(dl_t(x), &#x27;^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})(?:\D.*)?$&#x27;, 3) AS INTEGER) + CASE WHEN CAST(regexp_extract(dl_t(x), &#x27;^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})(?:\D.*)?$&#x27;, 3) AS INTEGER) &lt; 50 THEN 2000 ELSE 1900 END
+             ELSE CAST(regexp_extract(dl_t(x), &#x27;^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4}|\d{2})(?:\D.*)?$&#x27;, 3) AS INTEGER) END,
+        CAST(regexp_extract(dl_t(x), &#x27;^(\d{1,2})[-/. ](\d{1,2})[-/. ]&#x27;, 2) AS INTEGER),
+        CAST(regexp_extract(dl_t(x), &#x27;^(\d{1,2})[-/. ]&#x27;, 1) AS INTEGER)) END,
+    -- 2) jjjj-m-d (scheiding - / of .)
+    CASE WHEN regexp_matches(dl_t(x), &#x27;^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:\D.*)?$&#x27;) THEN dl_ymd(
+        CAST(regexp_extract(dl_t(x), &#x27;^(\d{4})&#x27;, 1) AS INTEGER),
+        CAST(regexp_extract(dl_t(x), &#x27;^(\d{4})[-/.](\d{1,2})&#x27;, 2) AS INTEGER),
+        CAST(regexp_extract(dl_t(x), &#x27;^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})&#x27;, 3) AS INTEGER)) END,
+    -- 3) ddmmjjjj (8 cijfers, niet beginnend met 19 of 20)
+    CASE WHEN regexp_matches(dl_t(x), &#x27;^\d{8}$&#x27;) AND NOT regexp_matches(dl_t(x), &#x27;^(19|20)&#x27;) THEN dl_ymd(
+        CAST(substr(dl_t(x), 5, 4) AS INTEGER), CAST(substr(dl_t(x), 3, 2) AS INTEGER), CAST(substr(dl_t(x), 1, 2) AS INTEGER)) END,
+    -- 4) los getal: jjjjmmdd, anders een Excel-serienummer (dagen sinds 30-12-1899)
+    CASE WHEN regexp_matches(dl_t(x), &#x27;^\d+(\.\d+)?$&#x27;)
+              AND try_cast(dl_t(x) AS DOUBLE) = floor(try_cast(dl_t(x) AS DOUBLE))
+              AND try_cast(dl_t(x) AS DOUBLE) BETWEEN 19000101 AND 22001231 THEN dl_ymd(
+        CAST(CAST(try_cast(dl_t(x) AS DOUBLE) AS BIGINT) // 10000 AS INTEGER),
+        CAST(CAST(try_cast(dl_t(x) AS DOUBLE) AS BIGINT) // 100 % 100 AS INTEGER),
+        CAST(CAST(try_cast(dl_t(x) AS DOUBLE) AS BIGINT) % 100 AS INTEGER)) END,
+    CASE WHEN regexp_matches(dl_t(x), &#x27;^\d+(\.\d+)?$&#x27;) AND try_cast(dl_t(x) AS DOUBLE) &gt; 0 AND try_cast(dl_t(x) AS DOUBLE) &lt; 2958466
+         THEN DATE &#x27;1899-12-30&#x27; + CAST(floor(CAST(dl_t(x) AS DOUBLE)) AS INTEGER) END
+);
+
+
+-- -------------------------------------------------------------------------
+-- 3. VOCOL (volmacht)
+-- -------------------------------------------------------------------------
+-- 3a. Opgeschoonde, niet-lege regels.
+CREATE OR REPLACE VIEW dl_vol_regels AS
+SELECT bronregel,
+       dl_t(kantoorcode)      AS kantoor,
+       dl_t(agent)            AS agent,
+       dl_t(agent_oms)        AS agent_oms,
+       dl_t(relatienummer)    AS relatienr,
+       dl_t(naam)             AS naam,
+       dl_t(polisnummer)      AS polisnr,
+       dl_t(maatschappij)     AS maatschappij,
+       dl_t(branche)          AS branche,
+       dl_t(wijzigingsreden)  AS reden,
+       dl_t(ingangsdatum)     AS ingang_tekst,
+       dl_datum(ingangsdatum) AS ingang,
+       dl_t(medewerker)       AS medewerker,
+       dl_t(polisnr_oude_mij) AS oud
+FROM stg_vocol
+WHERE dl_t(concat_ws(&#x27;&#x27;, kantoorcode, agent, agent_oms, relatienummer, naam, polisnummer, maatschappij, branche_code,
+                     branche, wijzigingsreden, ingangsdatum, wijzigingsdatum, premievervaldatum, hoofdvervaldatum,
+                     incassobedrag, opmaakdatum, medewerker, wacht_jn, medewerker_2, dekking, polisnr_oude_mij)) &lt;&gt; &#x27;&#x27;;
+
+-- 3b. Kantoor per relatie, uit ALLE VOCOL-regels (ook zonder oud polisnummer):
+--     de eerste niet-lege kantoorcode in bestandsvolgorde.
+CREATE OR REPLACE VIEW dl_rel_kantoor AS
+SELECT dl_sleutel(r.relatienr, p.slim) AS rel_sleutel,
+       arg_min(r.kantoor, r.bronregel)  AS kantoor
+FROM dl_vol_regels r CROSS JOIN dl_param p
+WHERE r.kantoor &lt;&gt; &#x27;&#x27; AND dl_sleutel(r.relatienr, p.slim) &lt;&gt; &#x27;&#x27;
+GROUP BY 1;
+
+-- 3c. Omschrijving per agentcode: de eerste niet-lege omschrijving in bestandsvolgorde.
+CREATE OR REPLACE VIEW dl_agent_oms AS
+SELECT agent, arg_min(agent_oms, bronregel) AS agent_oms
+FROM dl_vol_regels
+WHERE agent &lt;&gt; &#x27;&#x27; AND agent_oms &lt;&gt; &#x27;&#x27;
+GROUP BY agent;
+
+-- 3d. Records: alleen regels met een echt oud polisnummer; opeenvolgende regels met hetzelfde
+--     polisnummer + relatienummer + oud polisnummer (dekkingsregels) worden één record (n_regels = aantal).
+CREATE OR REPLACE VIEW dl_vol_records AS
+WITH bruikbaar AS (
+    SELECT * FROM dl_vol_regels WHERE oud &lt;&gt; &#x27;&#x27; AND NOT dl_is_plaatsvervanger(oud)
+), gemarkeerd AS (
+    SELECT *, CASE WHEN polisnr = lag(polisnr) OVER w AND relatienr = lag(relatienr) OVER w AND oud = lag(oud) OVER w
+                   THEN 0 ELSE 1 END AS nieuw
+    FROM bruikbaar WINDOW w AS (ORDER BY bronregel)
+), genummerd AS (
+    SELECT *, sum(nieuw) OVER (ORDER BY bronregel ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS record_nr
+    FROM gemarkeerd
+), met_telling AS (
+    SELECT *, row_number() OVER (PARTITION BY record_nr ORDER BY bronregel) AS rn,
+              count(*)     OVER (PARTITION BY record_nr)                   AS n_regels
+    FROM genummerd
+)
+SELECT r.bronregel, r.kantoor, r.agent, r.relatienr, r.naam, r.polisnr, r.maatschappij, r.branche, r.reden,
+       r.ingang_tekst, r.ingang, r.medewerker, r.oud, r.n_regels,
+       dl_sleutel(r.oud, p.slim)       AS oud_sleutel,
+       dl_sleutel(r.polisnr, p.slim)   AS pol_sleutel,
+       dl_sleutel(r.relatienr, p.slim) AS rel_sleutel,
+       (p.royed_overslaan AND r.reden &lt;&gt; &#x27;&#x27; AND coalesce(o.geroyeerd, dl_reden_standaard(r.reden))) AS geroyeerd
+FROM met_telling r
+CROSS JOIN dl_param p
+LEFT JOIN dl_reden_override o ON o.reden_sleutel = dl_reden_sleutel(r.reden)
+WHERE r.rn = 1;
+
+-- 3e. Zoekindex: per oud polisnummer de unieke (niet-geroyeerde) volmachtpolissen.
+--     Per polis telt het eerste record in bestandsvolgorde; records zonder polisnummer tellen elk apart.
+CREATE OR REPLACE VIEW dl_vol_index AS
+SELECT * EXCLUDE (rn) FROM (
+    SELECT v.*, row_number() OVER (
+               PARTITION BY v.oud_sleutel, CASE WHEN v.pol_sleutel = &#x27;&#x27; THEN &#x27;#&#x27; || v.bronregel ELSE v.pol_sleutel END
+               ORDER BY v.bronregel) AS rn
+    FROM dl_vol_records v
+    WHERE NOT v.geroyeerd AND v.oud_sleutel &lt;&gt; &#x27;&#x27;
+) WHERE rn = 1;
+
+
+-- -------------------------------------------------------------------------
+-- 4. PROCO (provinciaal)
+-- -------------------------------------------------------------------------
+-- 4a. Opgeschoonde, niet-lege regels.
+CREATE OR REPLACE VIEW dl_prov_regels AS
+SELECT bronregel,
+       dl_t(ingangsdatum)         AS ingang_tekst,
+       dl_datum(ingangsdatum)     AS ingang,
+       dl_t(relatienummer)        AS relatienr,
+       dl_t(polisnummer)          AS polisnr,
+       dl_t(voorletters)          AS voorletters,
+       dl_t(voorvoegsels)         AS voorvoegsels,
+       dl_t(achternaam)           AS achternaam,
+       dl_t(postcode)             AS postcode,
+       dl_t(woonplaats)           AS woonplaats,
+       dl_t(agent)                AS agent,
+       dl_t(branche)              AS branche,
+       dl_t(maatschappij)         AS maatschappij,
+       dl_t(hoofdvervaldatum)     AS hoofdverval_tekst,
+       dl_datum(hoofdvervaldatum) AS hoofdverval,
+       dl_t(kenteken)             AS kenteken,
+       dl_t(wijzigingsreden)      AS reden,
+       dl_t(kantoorcode)          AS kantoor
+FROM stg_proco
+WHERE dl_t(concat_ws(&#x27;&#x27;, ingangsdatum, relatienummer_b, relatienummer, polisnummer, voorletters, voorvoegsels, achternaam,
+                     straat, huisnummer, huisnummer_toevoeging, postcode, woonplaats, geboortedatum, agent, branche,
+                     maatschappij, hoofdvervaldatum, termijn, verzekerd_bedrag, gewicht, kenteken, meldcode, kilometrage,
+                     cataloguswaarde, dagwaarde, bruto_premie, netto_premie, assurantiebelasting, incassobedrag,
+                     bm_terugvaltrede, gezinssamenstelling, dekking_1, polis_dekking_1, soort_relatie, polisnr_oude_mij,
+                     wijzigingsreden, kantoorcode)) &lt;&gt; &#x27;&#x27;;
+
+-- 4b. Records: regels met een polisnummer; opeenvolgende regels met hetzelfde polisnummer + relatienummer worden één record.
+CREATE OR REPLACE VIEW dl_prov_records AS
+WITH bruikbaar AS (
+    SELECT * FROM dl_prov_regels WHERE polisnr &lt;&gt; &#x27;&#x27;
+), gemarkeerd AS (
+    SELECT *, CASE WHEN polisnr = lag(polisnr) OVER w AND relatienr = lag(relatienr) OVER w THEN 0 ELSE 1 END AS nieuw
+    FROM bruikbaar WINDOW w AS (ORDER BY bronregel)
+), genummerd AS (
+    SELECT *, sum(nieuw) OVER (ORDER BY bronregel ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS record_nr
+    FROM gemarkeerd
+), met_telling AS (
+    SELECT *, row_number() OVER (PARTITION BY record_nr ORDER BY bronregel) AS rn,
+              count(*)     OVER (PARTITION BY record_nr)                   AS n_regels
+    FROM genummerd
+)
+SELECT r.* EXCLUDE (nieuw, record_nr, rn),
+       dl_sleutel(r.polisnr, p.slim)   AS pol_sleutel,
+       dl_sleutel(r.relatienr, p.slim) AS rel_sleutel,
+       (p.royed_overslaan AND r.reden &lt;&gt; &#x27;&#x27; AND coalesce(o.geroyeerd, dl_reden_standaard(r.reden))) AS geroyeerd
+FROM met_telling r
+CROSS JOIN dl_param p
+LEFT JOIN dl_reden_override o ON o.reden_sleutel = dl_reden_sleutel(r.reden)
+WHERE r.rn = 1;
+
+-- 4c. Eén rij per PROV-polis (sleutel): het eerste niet-geroyeerde record; regels = som van de regels
+--     van alle niet-geroyeerde records met die sleutel.
+CREATE OR REPLACE VIEW dl_prov_polissen AS
+SELECT * EXCLUDE (rn) FROM (
+    SELECT r.*, row_number() OVER (PARTITION BY r.pol_sleutel ORDER BY r.bronregel) AS rn,
+                sum(r.n_regels) OVER (PARTITION BY r.pol_sleutel)                 AS regels
+    FROM dl_prov_records r
+    WHERE r.pol_sleutel &lt;&gt; &#x27;&#x27; AND NOT r.geroyeerd
+) WHERE rn = 1;
+
+
+-- -------------------------------------------------------------------------
+-- 5. Koppelen en uitkomst
+-- -------------------------------------------------------------------------
+-- 5a. Alle treffers: PROV-polisnummer = oud polisnummer van een volmachtpolis (op sleutel).
+CREATE OR REPLACE VIEW dl_treffers AS
+SELECT p.pol_sleutel                                             AS prov_sleutel,
+       v.bronregel                                               AS vol_regel,
+       v.polisnr                                                 AS vol_polisnr,
+       v.relatienr                                               AS vol_relatienr,
+       (p.rel_sleutel &lt;&gt; &#x27;&#x27; AND v.rel_sleutel = p.rel_sleutel)   AS zelfde_relatie,
+       row_number() OVER (PARTITION BY p.pol_sleutel, v.relatienr ORDER BY v.bronregel) AS rel_volgnr
+FROM dl_prov_polissen p
+JOIN dl_vol_index v ON v.oud_sleutel = p.pol_sleutel;
+
+-- 5b. Per PROV-polis: aantal treffers, eerste treffer met zelfde relatie, eerste treffer, lijsten.
+CREATE OR REPLACE VIEW dl_treffers_per_polis AS
+SELECT prov_sleutel,
+       count(*)                                                        AS treffers,
+       min(vol_regel) FILTER (WHERE zelfde_relatie)                    AS regel_zelfde_relatie,
+       min(vol_regel)                                                  AS regel_eerste,
+       string_agg(vol_polisnr, &#x27;, &#x27; ORDER BY vol_regel)                AS alle_vol_polisnrs,
+       string_agg(vol_relatienr, &#x27;, &#x27; ORDER BY vol_regel) FILTER (WHERE rel_volgnr = 1) AS alle_vol_relatienrs
+FROM dl_treffers
+GROUP BY prov_sleutel;
+
+-- 5c. De uitkomst: één rij per (niet-geroyeerde) PROV-polis.
+CREATE OR REPLACE VIEW dl_resultaat AS
+WITH basis AS (
+    SELECT p.*,
+           coalesce(t.treffers, 0)                                AS treffers,
+           t.alle_vol_polisnrs, t.alle_vol_relatienrs,
+           coalesce(t.regel_zelfde_relatie, t.regel_eerste)       AS getoonde_vol_regel,
+           CASE WHEN t.treffers IS NULL                THEN &#x27;nb&#x27;
+                WHEN t.regel_zelfde_relatie IS NOT NULL THEN &#x27;goed&#x27;
+                ELSE &#x27;checken&#x27; END                                AS status
+    FROM dl_prov_polissen p
+    LEFT JOIN dl_treffers_per_polis t ON t.prov_sleutel = p.pol_sleutel
+), met_vol AS (
+    SELECT b.*, v.bronregel AS vol_regel, v.relatienr AS vol_relatienr, v.polisnr AS vol_polisnr,
+           v.ingang AS vol_ingang, v.ingang_tekst AS vol_ingang_tekst, v.maatschappij AS vol_maatschappij,
+           v.branche AS vol_branche, v.reden AS vol_reden, v.kantoor AS vol_kantoor, v.agent AS vol_agent,
+           v.medewerker AS vol_medewerker, v.naam AS vol_naam
+    FROM basis b
+    LEFT JOIN dl_vol_index v ON v.bronregel = b.getoonde_vol_regel
+), met_groep AS (
+    SELECT m.*,
+           coalesce(nullif(m.kantoor, &#x27;&#x27;), rk.kantoor, nullif(m.vol_kantoor, &#x27;&#x27;), &#x27;&#x27;) AS kantoor_afgeleid,
+           coalesce(nullif(m.agent, &#x27;&#x27;), nullif(m.vol_agent, &#x27;&#x27;), &#x27;&#x27;)                AS agent_afgeleid,
+           concat_ws(&#x27; &#x27;, nullif(m.voorletters, &#x27;&#x27;), nullif(m.voorvoegsels, &#x27;&#x27;), nullif(m.achternaam, &#x27;&#x27;)) AS naam_prov
+    FROM met_vol m
+    LEFT JOIN dl_rel_kantoor rk ON m.rel_sleutel &lt;&gt; &#x27;&#x27; AND rk.rel_sleutel = m.rel_sleutel
+)
+SELECT
+    CASE WHEN prm.splits_per = &#x27;agent&#x27; THEN
+             CASE WHEN g.agent_afgeleid = &#x27;&#x27; THEN &#x27;Onbekend&#x27;
+                  WHEN ao.agent_oms IS NOT NULL AND ao.agent_oms &lt;&gt; g.agent_afgeleid THEN g.agent_afgeleid || &#x27; – &#x27; || ao.agent_oms
+                  ELSE g.agent_afgeleid END
+         ELSE
+             CASE WHEN g.kantoor_afgeleid = &#x27;&#x27; THEN &#x27;Onbekend&#x27;
+                  WHEN regexp_matches(g.kantoor_afgeleid, &#x27;^\d+$&#x27;) THEN &#x27;Kantoor &#x27; || g.kantoor_afgeleid
+                  ELSE g.kantoor_afgeleid END
+    END                                                         AS groep,
+    CASE WHEN g.status = &#x27;nb&#x27; THEN &#x27;Nee&#x27; ELSE &#x27;Ja&#x27; END          AS dubbel_lopend,
+    CASE g.status WHEN &#x27;goed&#x27; THEN &#x27;Goed&#x27; WHEN &#x27;checken&#x27; THEN &#x27;Checken&#x27; ELSE &#x27;#N/B&#x27; END AS controle,
+    g.relatienr                                                 AS relatienr_prov,
+    g.polisnr                                                   AS polisnr_prov,
+    g.ingang                                                    AS ingangsdatum_prov,
+    g.ingang_tekst                                              AS ingangsdatum_prov_tekst,
+    coalesce(nullif(g.naam_prov, &#x27;&#x27;), g.vol_naam, &#x27;&#x27;)           AS naam,
+    g.branche                                                   AS branche_prov,
+    g.maatschappij                                              AS maatschappij_prov,
+    g.reden                                                     AS wijzigingsreden_prov,
+    g.vol_relatienr                                             AS relatienr_vol,
+    g.vol_polisnr                                               AS polisnr_vol,
+    g.vol_ingang                                                AS ingangsdatum_vol,
+    g.vol_ingang_tekst                                          AS ingangsdatum_vol_tekst,
+    g.vol_maatschappij                                          AS maatschappij_vol,
+    g.vol_branche                                               AS branche_vol,
+    g.vol_reden                                                 AS wijzigingsreden_vol,
+    g.treffers,
+    g.postcode, g.woonplaats, g.kenteken,
+    g.agent                                                     AS agent_prov,
+    g.hoofdverval                                               AS hoofdvervaldatum_prov,
+    g.hoofdverval_tekst                                         AS hoofdvervaldatum_prov_tekst,
+    g.vol_kantoor                                               AS kantoorcode_vol,
+    g.vol_medewerker                                            AS medewerker_vol,
+    g.alle_vol_polisnrs,
+    g.alle_vol_relatienrs,
+    g.regels                                                    AS regels_prov,
+    g.bronregel                                                 AS rij_prov,
+    g.vol_regel                                                 AS rij_vol,
+    g.status,
+    g.kantoor_afgeleid                                          AS kantoor,
+    g.agent_afgeleid                                            AS agent
+FROM met_groep g
+CROSS JOIN dl_param prm
+LEFT JOIN dl_agent_oms ao ON ao.agent = g.agent_afgeleid;
+
+
+-- -------------------------------------------------------------------------
+-- 6. Filters, KPI&#x27;s en tellers
+-- -------------------------------------------------------------------------
+-- 6a. Datumfilters (grenzen inclusief; zonder datum valt een polis buiten een ingesteld filter).
+CREATE OR REPLACE VIEW dl_resultaat_gefilterd AS
+SELECT r.*
+FROM dl_resultaat r CROSS JOIN dl_param p
+WHERE ((p.prov_van IS NULL AND p.prov_tm IS NULL)
+       OR (r.ingangsdatum_prov IS NOT NULL
+           AND (p.prov_van IS NULL OR r.ingangsdatum_prov &gt;= p.prov_van)
+           AND (p.prov_tm  IS NULL OR r.ingangsdatum_prov &lt;= p.prov_tm)))
+  AND ((p.vol_van IS NULL AND p.vol_tm IS NULL)
+       OR (r.rij_vol IS NOT NULL AND r.ingangsdatum_vol IS NOT NULL
+           AND (p.vol_van IS NULL OR r.ingangsdatum_vol &gt;= p.vol_van)
+           AND (p.vol_tm  IS NULL OR r.ingangsdatum_vol &lt;= p.vol_tm)));
+
+-- 6b. KPI&#x27;s per kantoor (of agent) en totaal — de tegels en het tabblad &quot;Samenvatting&quot;.
+CREATE OR REPLACE VIEW dl_kpi AS
+SELECT CASE WHEN grouping(groep) = 1 THEN &#x27;Totaal&#x27; ELSE groep END AS groep,
+       count(*)                                     AS prov_polissen,
+       count(*) FILTER (WHERE status &lt;&gt; &#x27;nb&#x27;)       AS dubbel_lopend,
+       count(*) FILTER (WHERE status = &#x27;goed&#x27;)      AS goed,
+       count(*) FILTER (WHERE status = &#x27;checken&#x27;)   AS checken,
+       count(*) FILTER (WHERE status = &#x27;nb&#x27;)        AS niet_gevonden,
+       round(100.0 * count(*) FILTER (WHERE status &lt;&gt; &#x27;nb&#x27;) / nullif(count(*), 0), 1) AS pct_dubbel
+FROM dl_resultaat_gefilterd
+GROUP BY ROLLUP (groep);
+
+-- 6c. Tellers (de informatieregels onder de tegels en bij &quot;Geroyeerde polissen overslaan&quot;).
+CREATE OR REPLACE VIEW dl_tellers AS
+SELECT
+    (SELECT count(*) FROM dl_vol_regels)                                                     AS vol_regels,
+    (SELECT count(*) FROM dl_vol_regels WHERE oud &lt;&gt; &#x27;&#x27; AND NOT dl_is_plaatsvervanger(oud))  AS vol_regels_met_oud_polisnr,
+    (SELECT count(*) FROM dl_vol_regels WHERE oud &lt;&gt; &#x27;&#x27; AND dl_is_plaatsvervanger(oud))      AS vol_regels_plaatsvervanger,
+    (SELECT count(*) FROM dl_vol_records)                                                    AS vol_records_met_oud_polisnr,
+    (SELECT count(*) FROM dl_vol_records WHERE geroyeerd)                                    AS vol_records_geroyeerd,
+    (SELECT count(*) FROM dl_prov_regels)                                                    AS prov_regels,
+    CAST((SELECT count(*) FROM dl_prov_regels WHERE polisnr = &#x27;&#x27;)
+      + (SELECT coalesce(sum(n_regels), 0) FROM dl_prov_records WHERE pol_sleutel = &#x27;&#x27;) AS BIGINT) AS prov_regels_zonder_polisnr,
+    (SELECT count(DISTINCT pol_sleutel) FROM dl_prov_records WHERE pol_sleutel &lt;&gt; &#x27;&#x27; AND geroyeerd) AS prov_polissen_geroyeerd,
+    (SELECT count(*) FROM dl_resultaat)                                                      AS prov_polissen;
+
+/* Gebruik:
+   SELECT * FROM dl_resultaat_gefilterd WHERE status &lt;&gt; &#x27;nb&#x27; ORDER BY rij_prov;   -- dubbel lopend
+   SELECT * FROM dl_kpi ORDER BY groep = &#x27;Totaal&#x27;, groep;
+   SELECT * FROM dl_tellers;
+*/
+</code></pre></div><h2 id="sql-tsql">SQL: SQL Server (T-SQL)</h2><p>Afgeleid van de referentie. Hulpfuncties getest, het script als geheel niet op een SQL Server uitgevoerd: draai eerst de testgevallen. <span class="muted">(507 regels, ook in de repo: <a href="https://github.com/larsvegelin/nightfind/blob/claude/peaceful-mayer-n0o90y/docs/dubbel-lopend/sql/02_sqlserver_tsql.sql">sql/02_sqlserver_tsql.sql</a>)</span></p><div class="code big"><button type="button" class="copy">Kopieer alles</button><pre><code>/* =========================================================================
+   DUBBEL LOPEND – PROV × VOLMACHT
+   SQL Server-versie (T-SQL, SQL Server 2017 of nieuwer)
+   -------------------------------------------------------------------------
+   Zelfde logica als 01_referentie_duckdb.sql (die is per polis getest tegen
+   het dashboard). Deze versie is regel voor regel daarvan afgeleid; de
+   hulpfuncties zijn los getest op duizenden waarden (zie README.md, H12),
+   maar het script als geheel is niet op een SQL Server uitgevoerd.
+   Test het daarom eerst met de testgevallen uit README.md (hoofdstuk 11).
+
+   Opbouw: 0 instellingen · 1 brontabellen · 2 hulpfuncties ·
+           3 VOCOL · 4 PROCO · 5 koppelen + uitkomst · 6 filters/KPI&#x27;s/tellers
+   Tussenresultaten staan in #tijdelijke tabellen, zodat je elke stap kunt bekijken.
+   ========================================================================= */
+SET NOCOUNT ON;
+GO
+
+-- -------------------------------------------------------------------------
+-- 1. Brontabellen (één keer aanmaken). Eén rij per regel uit het .exp-bestand.
+--    bronregel = regelnummer in het bestand (kopregel = 1, eerste data = 2).
+-- -------------------------------------------------------------------------
+IF OBJECT_ID(&#x27;dbo.stg_vocol&#x27;) IS NULL
+CREATE TABLE dbo.stg_vocol (
+    bronregel         INT IDENTITY(2, 1) NOT NULL PRIMARY KEY,  -- volgt de bestandsvolgorde bij BULK INSERT
+    kantoorcode       NVARCHAR(400), agent        NVARCHAR(400), agent_oms        NVARCHAR(400),  -- A B C
+    relatienummer     NVARCHAR(400), naam         NVARCHAR(400), polisnummer      NVARCHAR(400),  -- D E F
+    maatschappij      NVARCHAR(400), branche_code NVARCHAR(400), branche          NVARCHAR(400),  -- G H I
+    wijzigingsreden   NVARCHAR(400), ingangsdatum NVARCHAR(400), wijzigingsdatum  NVARCHAR(400),  -- J K L
+    premievervaldatum NVARCHAR(400), hoofdvervaldatum NVARCHAR(400), incassobedrag NVARCHAR(400), -- M N O
+    opmaakdatum       NVARCHAR(400), medewerker   NVARCHAR(400), wacht_jn         NVARCHAR(400),  -- P Q R
+    medewerker_2      NVARCHAR(400), dekking      NVARCHAR(400), polisnr_oude_mij NVARCHAR(400)   -- S T U
+);
+IF OBJECT_ID(&#x27;dbo.stg_proco&#x27;) IS NULL
+CREATE TABLE dbo.stg_proco (
+    bronregel             INT IDENTITY(2, 1) NOT NULL PRIMARY KEY,
+    ingangsdatum          NVARCHAR(400), relatienummer_b NVARCHAR(400), relatienummer NVARCHAR(400),   -- A B C
+    polisnummer           NVARCHAR(400), voorletters     NVARCHAR(400), voorvoegsels  NVARCHAR(400),   -- D E F
+    achternaam            NVARCHAR(400), straat          NVARCHAR(400), huisnummer    NVARCHAR(400),   -- G H I
+    huisnummer_toevoeging NVARCHAR(400), postcode        NVARCHAR(400), woonplaats    NVARCHAR(400),   -- J K L
+    geboortedatum         NVARCHAR(400), agent           NVARCHAR(400), branche       NVARCHAR(400),   -- M N O
+    maatschappij          NVARCHAR(400), hoofdvervaldatum NVARCHAR(400), termijn      NVARCHAR(400),   -- P Q R
+    verzekerd_bedrag      NVARCHAR(400), gewicht         NVARCHAR(400), kenteken      NVARCHAR(400),   -- S T U
+    meldcode              NVARCHAR(400), kilometrage     NVARCHAR(400), cataloguswaarde NVARCHAR(400), -- V W X
+    dagwaarde             NVARCHAR(400), bruto_premie    NVARCHAR(400), netto_premie  NVARCHAR(400),   -- Y Z AA
+    assurantiebelasting   NVARCHAR(400), incassobedrag   NVARCHAR(400), bm_terugvaltrede NVARCHAR(400),-- AB AC AD
+    gezinssamenstelling   NVARCHAR(400), dekking_1       NVARCHAR(400), polis_dekking_1 NVARCHAR(400), -- AE AF AG
+    soort_relatie         NVARCHAR(400), polisnr_oude_mij NVARCHAR(400),                                -- AH AI
+    wijzigingsreden       NVARCHAR(400) NULL,  -- OPTIONEEL (niet in standaard PROCO)
+    kantoorcode           NVARCHAR(400) NULL   -- OPTIONEEL (niet in standaard PROCO)
+);
+IF OBJECT_ID(&#x27;dbo.dl_reden_override&#x27;) IS NULL
+CREATE TABLE dbo.dl_reden_override (   -- handmatige correcties op wijzigingsredenen (leeg = standaardregel)
+    reden_sleutel NVARCHAR(400) COLLATE Latin1_General_BIN2 NOT NULL PRIMARY KEY,  -- = dbo.dl_reden_sleutel(reden)
+    geroyeerd     BIT NOT NULL
+);
+GO
+/* Inlezen (voorbeeld): .exp is tab-gescheiden tekst zonder tekstscheidingsteken.
+   Laad via een view zonder de IDENTITY-kolom, zodat bronregel de bestandsvolgorde volgt.
+
+   CREATE OR ALTER VIEW dbo.stg_vocol_laad AS SELECT kantoorcode, agent, agent_oms, relatienummer, naam, polisnummer,
+       maatschappij, branche_code, branche, wijzigingsreden, ingangsdatum, wijzigingsdatum, premievervaldatum,
+       hoofdvervaldatum, incassobedrag, opmaakdatum, medewerker, wacht_jn, medewerker_2, dekking, polisnr_oude_mij
+       FROM dbo.stg_vocol;
+   TRUNCATE TABLE dbo.stg_vocol;
+   BULK INSERT dbo.stg_vocol_laad FROM &#x27;C:\import\VOCOL.exp&#x27;
+       WITH (FIRSTROW = 2, FIELDTERMINATOR = &#x27;\t&#x27;, ROWTERMINATOR = &#x27;0x0a&#x27;,
+             CODEPAGE = &#x27;65001&#x27;,        -- UTF-8; Windows-1252: CODEPAGE = &#x27;1252&#x27;; UTF-16: DATAFILETYPE = &#x27;widechar&#x27;
+             TABLOCK);
+   (idem voor stg_proco; laat wijzigingsreden/kantoorcode weg uit de laad-view als ze niet in het bestand staan)
+   Let op: zitten er lege regels in het bestand, dan klopt bronregel niet meer met het regelnummer;
+   de volgorde blijft wel goed, en alleen de volgorde doet ertoe. */
+
+
+-- -------------------------------------------------------------------------
+-- 2. Hulpfuncties
+-- -------------------------------------------------------------------------
+-- 2a. Opschonen: harde spatie/tab/regeleinde → spatie, spaties aan begin en eind weg; NULL wordt &#x27;&#x27;.
+CREATE OR ALTER FUNCTION dbo.dl_t (@x NVARCHAR(4000)) RETURNS NVARCHAR(4000) AS
+BEGIN
+    RETURN COALESCE(LTRIM(RTRIM(REPLACE(REPLACE(REPLACE(REPLACE(@x COLLATE Latin1_General_BIN2,
+               NCHAR(160), N&#x27; &#x27;), NCHAR(9), N&#x27; &#x27;), NCHAR(13), N&#x27; &#x27;), NCHAR(10), N&#x27; &#x27;))), N&#x27;&#x27;);
+END;
+GO
+-- 2b. Vergelijkingssleutel. exact (@slim = 0): hoofdletters.
+--     slim (@slim = 1): ook spatie . - / _ , weg en voorloopnullen weg (&#x27;000&#x27; → &#x27;0&#x27;).
+CREATE OR ALTER FUNCTION dbo.dl_sleutel (@x NVARCHAR(4000), @slim BIT) RETURNS NVARCHAR(4000) AS
+BEGIN
+    DECLARE @s NVARCHAR(4000) = UPPER(dbo.dl_t(@x));
+    IF @slim = 0 OR @s = N&#x27;&#x27; RETURN @s;
+    SET @s = REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(@s COLLATE Latin1_General_BIN2,
+                 N&#x27; &#x27;, N&#x27;&#x27;), N&#x27;.&#x27;, N&#x27;&#x27;), N&#x27;-&#x27;, N&#x27;&#x27;), N&#x27;/&#x27;, N&#x27;&#x27;), N&#x27;_&#x27;, N&#x27;&#x27;), N&#x27;,&#x27;, N&#x27;&#x27;);
+    IF @s = N&#x27;&#x27; RETURN N&#x27;&#x27;;
+    IF @s COLLATE Latin1_General_BIN2 NOT LIKE N&#x27;%[^0]%&#x27; RETURN N&#x27;0&#x27;;                -- alleen nullen
+    RETURN SUBSTRING(@s, PATINDEX(N&#x27;%[^0]%&#x27;, @s COLLATE Latin1_General_BIN2), 4000);  -- voorloopnullen weg
+END;
+GO
+-- 2c. Alleen A-Z en 0-9 overhouden (na hoofdletters), voor de plaatsvervanger-test.
+CREATE OR ALTER FUNCTION dbo.dl_alfanum (@x NVARCHAR(4000)) RETURNS NVARCHAR(4000) AS
+BEGIN
+    DECLARE @u NVARCHAR(4000) = UPPER(COALESCE(@x, N&#x27;&#x27;)) COLLATE Latin1_General_BIN2, @r NVARCHAR(4000) = N&#x27;&#x27;,
+            @i INT = 1, @n INT, @c NCHAR(1);
+    SET @n = DATALENGTH(@u) / 2;
+    WHILE @i &lt;= @n
+    BEGIN
+        SET @c = SUBSTRING(@u, @i, 1);
+        IF @c COLLATE Latin1_General_BIN2 LIKE N&#x27;[A-Z0-9]&#x27; SET @r = @r + @c;
+        SET @i = @i + 1;
+    END;
+    RETURN @r;
+END;
+GO
+-- 2d. Plaatsvervanger in &quot;Polisnr. oude mij.&quot; (1 = geen echt polisnummer).
+CREATE OR ALTER FUNCTION dbo.dl_is_plaatsvervanger (@x NVARCHAR(4000)) RETURNS BIT AS
+BEGIN
+    DECLARE @a NVARCHAR(4000) = dbo.dl_alfanum(@x);
+    RETURN CASE WHEN @a COLLATE Latin1_General_BIN2 NOT LIKE N&#x27;%[^0]%&#x27;   -- leeg of alleen nullen
+                  OR @a IN (N&#x27;ONBEKEND&#x27;, N&#x27;ONB&#x27;, N&#x27;NVT&#x27;, N&#x27;NB&#x27;, N&#x27;NA&#x27;, N&#x27;GEEN&#x27;, N&#x27;NIETBEKEND&#x27;, N&#x27;NIETVANTOEPASSING&#x27;,
+                            N&#x27;LEEG&#x27;, N&#x27;NIHIL&#x27;, N&#x27;NONE&#x27;, N&#x27;NULL&#x27;, N&#x27;NIEUW&#x27;, N&#x27;X&#x27;, N&#x27;XX&#x27;, N&#x27;XXX&#x27;)
+                THEN 1 ELSE 0 END;
+END;
+GO
+-- 2e. Sleutel van een wijzigingsreden: kleine letters, spaties samengevoegd.
+CREATE OR ALTER FUNCTION dbo.dl_reden_sleutel (@x NVARCHAR(4000)) RETURNS NVARCHAR(4000) AS
+BEGIN
+    RETURN LOWER(REPLACE(REPLACE(REPLACE(dbo.dl_t(@x) COLLATE Latin1_General_BIN2, N&#x27; &#x27;, N&#x27; &#x27; + NCHAR(1)), NCHAR(1) + N&#x27; &#x27;, N&#x27;&#x27;), NCHAR(1), N&#x27;&#x27;));
+END;
+GO
+-- 2f. Standaardregel geroyeerd (1) of actief (0).
+--     Begint de reden met een getal van hoogstens 3 cijfers (voorloopnullen tellen niet): geroyeerd als 40 t/m 49.
+--     Anders tekst: herstel/ongedaan/terugdraai = actief; royement/royering/geroyeerd/royeren = geroyeerd.
+CREATE OR ALTER FUNCTION dbo.dl_reden_standaard (@x NVARCHAR(4000)) RETURNS BIT AS
+BEGIN
+    DECLARE @s NVARCHAR(4000) = dbo.dl_t(@x);
+    DECLARE @cijfers NVARCHAR(4000) = LEFT(@s, PATINDEX(N&#x27;%[^0-9]%&#x27;, (@s + N&#x27;x&#x27;) COLLATE Latin1_General_BIN2) - 1);
+    IF @cijfers &lt;&gt; N&#x27;&#x27;
+    BEGIN
+        DECLARE @kern NVARCHAR(4000) = SUBSTRING(@cijfers, PATINDEX(N&#x27;%[^0]%&#x27;, (@cijfers + N&#x27;x&#x27;) COLLATE Latin1_General_BIN2), 4000);
+        IF LEN(@kern) &lt;= 3
+            RETURN CASE WHEN CAST(COALESCE(NULLIF(@kern, N&#x27;&#x27;), N&#x27;0&#x27;) AS INT) BETWEEN 40 AND 49 THEN 1 ELSE 0 END;
+    END;
+    DECLARE @l NVARCHAR(4000) = LOWER(@s);
+    IF @l LIKE N&#x27;%herstel%&#x27; OR @l LIKE N&#x27;%ongedaan%&#x27; OR @l LIKE N&#x27;%terugdraai%&#x27; RETURN 0;
+    IF @l LIKE N&#x27;%royement%&#x27; OR @l LIKE N&#x27;%royering%&#x27; OR @l LIKE N&#x27;%geroyeerd%&#x27; OR @l LIKE N&#x27;%royeren%&#x27; RETURN 1;
+    RETURN 0;
+END;
+GO
+-- 2g. Datum lezen zoals het dashboard. Ongeldig of onbekend formaat → NULL (de tekst blijft apart bewaard).
+CREATE OR ALTER FUNCTION dbo.dl_ymd (@y INT, @m INT, @d INT) RETURNS DATE AS
+BEGIN
+    IF @y NOT BETWEEN 1900 AND 2200 OR @m NOT BETWEEN 1 AND 12 OR @d NOT BETWEEN 1 AND 31 RETURN NULL;
+    RETURN TRY_CONVERT(DATE, CONCAT(@y, N&#x27;-&#x27;, RIGHT(N&#x27;0&#x27; + CAST(@m AS NVARCHAR(2)), 2), N&#x27;-&#x27;, RIGHT(N&#x27;0&#x27; + CAST(@d AS NVARCHAR(2)), 2)), 23);
+END;
+GO
+CREATE OR ALTER FUNCTION dbo.dl_datum (@x NVARCHAR(4000)) RETURNS DATE AS
+BEGIN
+    DECLARE @s NVARCHAR(4000) = dbo.dl_t(@x), @d DATE, @v DECIMAL(38, 10);
+    IF @s = N&#x27;&#x27; RETURN NULL;
+    -- drie getallen met scheidingstekens ertussen: a s1 b s2 c
+    DECLARE @la INT = PATINDEX(N&#x27;%[^0-9]%&#x27;, (@s + N&#x27;x&#x27;) COLLATE Latin1_General_BIN2) - 1;
+    DECLARE @s1 INT = UNICODE(SUBSTRING(@s, @la + 1, 1));
+    DECLARE @r1 NVARCHAR(4000) = SUBSTRING(@s, @la + 2, 4000);
+    DECLARE @lb INT = PATINDEX(N&#x27;%[^0-9]%&#x27;, (@r1 + N&#x27;x&#x27;) COLLATE Latin1_General_BIN2) - 1;
+    DECLARE @s2 INT = UNICODE(SUBSTRING(@r1, @lb + 1, 1));
+    DECLARE @r2 NVARCHAR(4000) = SUBSTRING(@r1, @lb + 2, 4000);
+    DECLARE @lc INT = PATINDEX(N&#x27;%[^0-9]%&#x27;, (@r2 + N&#x27;x&#x27;) COLLATE Latin1_General_BIN2) - 1;
+    DECLARE @a INT = TRY_CAST(LEFT(@s, CASE WHEN @la BETWEEN 1 AND 9 THEN @la ELSE 0 END) AS INT),
+            @b INT = TRY_CAST(LEFT(@r1, CASE WHEN @lb BETWEEN 1 AND 9 THEN @lb ELSE 0 END) AS INT),
+            @c INT = TRY_CAST(LEFT(@r2, CASE WHEN @lc BETWEEN 1 AND 9 THEN @lc ELSE 0 END) AS INT);
+    -- 1) d-m-jjjj of d-m-jj (scheiding - / . of spatie), eventueel gevolgd door een tijd;
+    --    jaar &lt; 100 (ook &#x27;0049&#x27;): &lt; 50 wordt 20jj, anders 19jj
+    IF @la BETWEEN 1 AND 2 AND @s1 IN (45, 47, 46, 32) AND @lb BETWEEN 1 AND 2 AND @s2 IN (45, 47, 46, 32) AND @lc IN (2, 4)
+    BEGIN
+        SET @d = dbo.dl_ymd(CASE WHEN @c &lt; 100 THEN @c + CASE WHEN @c &lt; 50 THEN 2000 ELSE 1900 END ELSE @c END, @b, @a);
+        IF @d IS NOT NULL RETURN @d;
+    END;
+    -- 2) jjjj-m-d (scheiding - / of .)
+    IF @la = 4 AND @s1 IN (45, 47, 46) AND @lb BETWEEN 1 AND 2 AND @s2 IN (45, 47, 46) AND @lc BETWEEN 1 AND 2
+    BEGIN
+        SET @d = dbo.dl_ymd(@a, @b, @c);
+        IF @d IS NOT NULL RETURN @d;
+    END;
+    -- 3) ddmmjjjj (8 cijfers, niet beginnend met 19 of 20)
+    IF LEN(@s) = 8 AND @s COLLATE Latin1_General_BIN2 NOT LIKE N&#x27;%[^0-9]%&#x27; AND LEFT(@s, 2) NOT IN (N&#x27;19&#x27;, N&#x27;20&#x27;)
+    BEGIN
+        SET @d = dbo.dl_ymd(CAST(SUBSTRING(@s, 5, 4) AS INT), CAST(SUBSTRING(@s, 3, 2) AS INT), CAST(LEFT(@s, 2) AS INT));
+        IF @d IS NOT NULL RETURN @d;
+    END;
+    -- 4) los getal (eventueel met één punt): jjjjmmdd, anders Excel-serienummer (dagen sinds 30-12-1899)
+    IF @s COLLATE Latin1_General_BIN2 LIKE N&#x27;[0-9]%&#x27; AND RIGHT(@s, 1) COLLATE Latin1_General_BIN2 LIKE N&#x27;[0-9]&#x27;
+       AND LEN(@s) - LEN(REPLACE(@s, N&#x27;.&#x27;, N&#x27;&#x27;)) &lt;= 1
+       AND REPLACE(@s, N&#x27;.&#x27;, N&#x27;&#x27;) COLLATE Latin1_General_BIN2 NOT LIKE N&#x27;%[^0-9]%&#x27; AND LEN(@s) &lt;= 28
+    BEGIN
+        SET @v = TRY_CAST(@s AS DECIMAL(38, 10));
+        IF @v = FLOOR(@v) AND @v BETWEEN 19000101 AND 22001231
+        BEGIN
+            SET @d = dbo.dl_ymd(CAST(FLOOR(@v / 10000) AS INT), CAST(FLOOR(@v / 100) AS INT) % 100, CAST(@v AS INT) % 100);
+            IF @d IS NOT NULL RETURN @d;
+        END;
+        IF @v &gt; 0 AND @v &lt; 2958466 RETURN DATEADD(DAY, CAST(FLOOR(@v) AS INT), CAST(&#x27;1899-12-30&#x27; AS DATE));
+    END;
+    RETURN NULL;
+END;
+GO
+
+
+-- =========================================================================
+-- Vanaf hier: de berekening. Pas de instellingen aan en voer alles in één keer uit.
+-- =========================================================================
+-- 0. Instellingen (dezelfde knoppen als in het dashboard)
+DECLARE @slim            BIT         = 1;          -- 1 = spaties, punten, streepjes en voorloopnullen negeren
+DECLARE @royed_overslaan BIT         = 1;          -- 1 = wijzigingsreden 40 t/m 49 (geroyeerd) telt niet mee
+DECLARE @splits_per      VARCHAR(10) = &#x27;kantoor&#x27;;  -- &#x27;kantoor&#x27; of &#x27;agent&#x27;
+DECLARE @prov_van DATE = NULL, @prov_tm DATE = NULL;  -- filter Ingangsdatum PROV (inclusief)
+DECLARE @vol_van  DATE = NULL, @vol_tm  DATE = NULL;  -- filter Ingangsdatum volmacht (inclusief)
+
+DROP TABLE IF EXISTS #vol_regels, #rel_kantoor, #agent_oms, #vol_records, #vol_index,
+                     #prov_regels, #prov_records, #prov_polissen, #treffers, #treffers_per_polis, #resultaat;
+
+-- -------------------------------------------------------------------------
+-- 3. VOCOL
+-- -------------------------------------------------------------------------
+-- 3a. Opgeschoonde, niet-lege regels.
+SELECT bronregel,
+       dbo.dl_t(kantoorcode)      AS kantoor,
+       dbo.dl_t(agent)            AS agent,
+       dbo.dl_t(agent_oms)        AS agent_oms,
+       dbo.dl_t(relatienummer)    AS relatienr,
+       dbo.dl_t(naam)             AS naam,
+       dbo.dl_t(polisnummer)      AS polisnr,
+       dbo.dl_t(maatschappij)     AS maatschappij,
+       dbo.dl_t(branche)          AS branche,
+       dbo.dl_t(wijzigingsreden)  AS reden,
+       dbo.dl_t(ingangsdatum)     AS ingang_tekst,
+       dbo.dl_datum(ingangsdatum) AS ingang,
+       dbo.dl_t(medewerker)       AS medewerker,
+       dbo.dl_t(polisnr_oude_mij) AS oud,
+       CASE WHEN dbo.dl_t(polisnr_oude_mij) = N&#x27;&#x27; THEN 0 ELSE dbo.dl_is_plaatsvervanger(polisnr_oude_mij) END AS is_plaatsvervanger,
+       CAST(dbo.dl_sleutel(relatienummer, @slim) AS NVARCHAR(400)) COLLATE Latin1_General_BIN2 AS rel_sleutel
+INTO #vol_regels
+FROM dbo.stg_vocol
+WHERE dbo.dl_t(CONCAT(kantoorcode, agent, agent_oms, relatienummer, naam, polisnummer, maatschappij, branche_code, branche,
+                      wijzigingsreden, ingangsdatum, wijzigingsdatum, premievervaldatum, hoofdvervaldatum, incassobedrag,
+                      opmaakdatum, medewerker, wacht_jn, medewerker_2, dekking, polisnr_oude_mij)) &lt;&gt; N&#x27;&#x27;;
+
+-- 3b. Kantoor per relatie (uit ALLE regels): eerste niet-lege kantoorcode in bestandsvolgorde.
+SELECT rel_sleutel, kantoor
+INTO #rel_kantoor
+FROM (SELECT rel_sleutel, kantoor, ROW_NUMBER() OVER (PARTITION BY rel_sleutel ORDER BY bronregel) AS rn
+      FROM #vol_regels WHERE kantoor &lt;&gt; N&#x27;&#x27; AND rel_sleutel &lt;&gt; N&#x27;&#x27;) x
+WHERE rn = 1;
+
+-- 3c. Omschrijving per agentcode: eerste niet-lege omschrijving in bestandsvolgorde.
+SELECT agent, agent_oms
+INTO #agent_oms
+FROM (SELECT agent COLLATE Latin1_General_BIN2 AS agent, agent_oms,
+             ROW_NUMBER() OVER (PARTITION BY agent COLLATE Latin1_General_BIN2 ORDER BY bronregel) AS rn
+      FROM #vol_regels WHERE agent &lt;&gt; N&#x27;&#x27; AND agent_oms &lt;&gt; N&#x27;&#x27;) x
+WHERE rn = 1;
+
+-- 3d. Records: regels met een echt oud polisnummer; opeenvolgende regels met hetzelfde polisnummer,
+--     relatienummer en oud polisnummer (dekkingsregels) worden één record.
+WITH bruikbaar AS (
+    SELECT * FROM #vol_regels WHERE oud &lt;&gt; N&#x27;&#x27; AND is_plaatsvervanger = 0
+), gemarkeerd AS (
+    SELECT *, CASE WHEN polisnr   COLLATE Latin1_General_BIN2 = LAG(polisnr)   OVER (ORDER BY bronregel)
+                    AND relatienr COLLATE Latin1_General_BIN2 = LAG(relatienr) OVER (ORDER BY bronregel)
+                    AND oud       COLLATE Latin1_General_BIN2 = LAG(oud)       OVER (ORDER BY bronregel)
+                   THEN 0 ELSE 1 END AS nieuw
+    FROM bruikbaar
+), genummerd AS (
+    SELECT *, SUM(nieuw) OVER (ORDER BY bronregel ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS record_nr
+    FROM gemarkeerd
+), met_telling AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY record_nr ORDER BY bronregel) AS rn,
+              COUNT(*)     OVER (PARTITION BY record_nr)                   AS n_regels
+    FROM genummerd
+)
+SELECT r.bronregel, r.kantoor, r.agent, r.relatienr, r.naam, r.polisnr, r.maatschappij, r.branche, r.reden,
+       r.ingang_tekst, r.ingang, r.medewerker, r.oud, r.n_regels, r.rel_sleutel,
+       CAST(dbo.dl_sleutel(r.oud, @slim) AS NVARCHAR(400)) COLLATE Latin1_General_BIN2     AS oud_sleutel,
+       CAST(dbo.dl_sleutel(r.polisnr, @slim) AS NVARCHAR(400)) COLLATE Latin1_General_BIN2 AS pol_sleutel,
+       CAST(CASE WHEN @royed_overslaan = 1 AND r.reden &lt;&gt; N&#x27;&#x27;
+                  AND COALESCE(o.geroyeerd, dbo.dl_reden_standaard(r.reden)) = 1 THEN 1 ELSE 0 END AS BIT) AS geroyeerd
+INTO #vol_records
+FROM met_telling r
+LEFT JOIN dbo.dl_reden_override o ON o.reden_sleutel = dbo.dl_reden_sleutel(r.reden)
+WHERE r.rn = 1;
+
+-- 3e. Zoekindex: per oud polisnummer de unieke niet-geroyeerde volmachtpolissen (eerste record per polis);
+--     records zonder polisnummer tellen elk apart.
+SELECT *
+INTO #vol_index
+FROM (SELECT v.*, ROW_NUMBER() OVER (
+                 PARTITION BY v.oud_sleutel,
+                              CASE WHEN v.pol_sleutel = N&#x27;&#x27; THEN N&#x27;#&#x27; + CAST(v.bronregel AS NVARCHAR(20)) ELSE v.pol_sleutel END
+                 ORDER BY v.bronregel) AS rn_polis
+      FROM #vol_records v
+      WHERE v.geroyeerd = 0 AND v.oud_sleutel &lt;&gt; N&#x27;&#x27;) x
+WHERE rn_polis = 1;
+CREATE INDEX ix_vol_index ON #vol_index (oud_sleutel, bronregel);
+
+
+-- -------------------------------------------------------------------------
+-- 4. PROCO
+-- -------------------------------------------------------------------------
+-- 4a. Opgeschoonde, niet-lege regels.
+SELECT bronregel,
+       dbo.dl_t(ingangsdatum)         AS ingang_tekst,
+       dbo.dl_datum(ingangsdatum)     AS ingang,
+       dbo.dl_t(relatienummer)        AS relatienr,
+       dbo.dl_t(polisnummer)          AS polisnr,
+       dbo.dl_t(voorletters)          AS voorletters,
+       dbo.dl_t(voorvoegsels)         AS voorvoegsels,
+       dbo.dl_t(achternaam)           AS achternaam,
+       dbo.dl_t(postcode)             AS postcode,
+       dbo.dl_t(woonplaats)           AS woonplaats,
+       dbo.dl_t(agent)                AS agent,
+       dbo.dl_t(branche)              AS branche,
+       dbo.dl_t(maatschappij)         AS maatschappij,
+       dbo.dl_t(hoofdvervaldatum)     AS hoofdverval_tekst,
+       dbo.dl_datum(hoofdvervaldatum) AS hoofdverval,
+       dbo.dl_t(kenteken)             AS kenteken,
+       dbo.dl_t(wijzigingsreden)      AS reden,
+       dbo.dl_t(kantoorcode)          AS kantoor
+INTO #prov_regels
+FROM dbo.stg_proco
+WHERE dbo.dl_t(CONCAT(ingangsdatum, relatienummer_b, relatienummer, polisnummer, voorletters, voorvoegsels, achternaam, straat,
+                      huisnummer, huisnummer_toevoeging, postcode, woonplaats, geboortedatum, agent, branche, maatschappij,
+                      hoofdvervaldatum, termijn, verzekerd_bedrag, gewicht, kenteken, meldcode, kilometrage, cataloguswaarde,
+                      dagwaarde, bruto_premie, netto_premie, assurantiebelasting, incassobedrag, bm_terugvaltrede,
+                      gezinssamenstelling, dekking_1, polis_dekking_1, soort_relatie, polisnr_oude_mij, wijzigingsreden,
+                      kantoorcode)) &lt;&gt; N&#x27;&#x27;;
+
+-- 4b. Records: regels met een polisnummer; opeenvolgende regels met hetzelfde polis- en relatienummer worden één record.
+WITH bruikbaar AS (
+    SELECT * FROM #prov_regels WHERE polisnr &lt;&gt; N&#x27;&#x27;
+), gemarkeerd AS (
+    SELECT *, CASE WHEN polisnr   COLLATE Latin1_General_BIN2 = LAG(polisnr)   OVER (ORDER BY bronregel)
+                    AND relatienr COLLATE Latin1_General_BIN2 = LAG(relatienr) OVER (ORDER BY bronregel)
+                   THEN 0 ELSE 1 END AS nieuw
+    FROM bruikbaar
+), genummerd AS (
+    SELECT *, SUM(nieuw) OVER (ORDER BY bronregel ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS record_nr
+    FROM gemarkeerd
+), met_telling AS (
+    SELECT *, ROW_NUMBER() OVER (PARTITION BY record_nr ORDER BY bronregel) AS rn,
+              COUNT(*)     OVER (PARTITION BY record_nr)                   AS n_regels
+    FROM genummerd
+)
+SELECT r.bronregel, r.ingang_tekst, r.ingang, r.relatienr, r.polisnr, r.voorletters, r.voorvoegsels, r.achternaam,
+       r.postcode, r.woonplaats, r.agent, r.branche, r.maatschappij, r.hoofdverval_tekst, r.hoofdverval, r.kenteken,
+       r.reden, r.kantoor, r.n_regels,
+       CAST(dbo.dl_sleutel(r.polisnr, @slim) AS NVARCHAR(400)) COLLATE Latin1_General_BIN2   AS pol_sleutel,
+       CAST(dbo.dl_sleutel(r.relatienr, @slim) AS NVARCHAR(400)) COLLATE Latin1_General_BIN2 AS rel_sleutel,
+       CAST(CASE WHEN @royed_overslaan = 1 AND r.reden &lt;&gt; N&#x27;&#x27;
+                  AND COALESCE(o.geroyeerd, dbo.dl_reden_standaard(r.reden)) = 1 THEN 1 ELSE 0 END AS BIT) AS geroyeerd
+INTO #prov_records
+FROM met_telling r
+LEFT JOIN dbo.dl_reden_override o ON o.reden_sleutel = dbo.dl_reden_sleutel(r.reden)
+WHERE r.rn = 1;
+
+-- 4c. Eén rij per PROV-polis: eerste niet-geroyeerde record; regels = som over alle niet-geroyeerde records.
+SELECT *
+INTO #prov_polissen
+FROM (SELECT r.*, ROW_NUMBER() OVER (PARTITION BY r.pol_sleutel ORDER BY r.bronregel) AS rn_polis,
+                  SUM(r.n_regels) OVER (PARTITION BY r.pol_sleutel)                 AS regels
+      FROM #prov_records r
+      WHERE r.pol_sleutel &lt;&gt; N&#x27;&#x27; AND r.geroyeerd = 0) x
+WHERE rn_polis = 1;
+CREATE INDEX ix_prov_polissen ON #prov_polissen (pol_sleutel);
+
+
+-- -------------------------------------------------------------------------
+-- 5. Koppelen en uitkomst
+-- -------------------------------------------------------------------------
+-- 5a. Alle treffers: PROV-polisnummer = oud polisnummer van een volmachtpolis (op sleutel).
+SELECT p.pol_sleutel AS prov_sleutel,
+       v.bronregel   AS vol_regel,
+       v.polisnr     AS vol_polisnr,
+       v.relatienr   AS vol_relatienr,
+       CASE WHEN p.rel_sleutel &lt;&gt; N&#x27;&#x27; AND v.rel_sleutel = p.rel_sleutel THEN 1 ELSE 0 END AS zelfde_relatie,
+       ROW_NUMBER() OVER (PARTITION BY p.pol_sleutel, v.relatienr COLLATE Latin1_General_BIN2 ORDER BY v.bronregel) AS rel_volgnr
+INTO #treffers
+FROM #prov_polissen p
+JOIN #vol_index v ON v.oud_sleutel = p.pol_sleutel;
+
+-- 5b. Per PROV-polis: aantal treffers, eerste treffer met zelfde relatie, eerste treffer, lijsten.
+SELECT prov_sleutel,
+       COUNT(*)                                                   AS treffers,
+       MIN(CASE WHEN zelfde_relatie = 1 THEN vol_regel END)       AS regel_zelfde_relatie,
+       MIN(vol_regel)                                             AS regel_eerste,
+       STRING_AGG(CAST(vol_polisnr AS NVARCHAR(MAX)), N&#x27;, &#x27;) WITHIN GROUP (ORDER BY vol_regel) AS alle_vol_polisnrs,
+       STRING_AGG(CAST(CASE WHEN rel_volgnr = 1 THEN vol_relatienr END AS NVARCHAR(MAX)), N&#x27;, &#x27;)
+           WITHIN GROUP (ORDER BY vol_regel)                      AS alle_vol_relatienrs
+INTO #treffers_per_polis
+FROM #treffers
+GROUP BY prov_sleutel;
+
+-- 5c. Uitkomst: één rij per niet-geroyeerde PROV-polis.
+WITH basis AS (
+    SELECT p.*,
+           COALESCE(t.treffers, 0)                              AS treffers,
+           t.alle_vol_polisnrs, t.alle_vol_relatienrs,
+           COALESCE(t.regel_zelfde_relatie, t.regel_eerste)     AS getoonde_vol_regel,
+           CASE WHEN t.treffers IS NULL                THEN &#x27;nb&#x27;
+                WHEN t.regel_zelfde_relatie IS NOT NULL THEN &#x27;goed&#x27;
+                ELSE &#x27;checken&#x27; END                              AS status
+    FROM #prov_polissen p
+    LEFT JOIN #treffers_per_polis t ON t.prov_sleutel = p.pol_sleutel
+), met_groep AS (
+    SELECT b.*,
+           v.bronregel AS vol_regel, v.relatienr AS vol_relatienr, v.polisnr AS vol_polisnr, v.ingang AS vol_ingang,
+           v.ingang_tekst AS vol_ingang_tekst, v.maatschappij AS vol_maatschappij, v.branche AS vol_branche,
+           v.reden AS vol_reden, v.kantoor AS vol_kantoor, v.medewerker AS vol_medewerker, v.naam AS vol_naam,
+           COALESCE(NULLIF(b.kantoor, N&#x27;&#x27;), rk.kantoor, NULLIF(v.kantoor, N&#x27;&#x27;), N&#x27;&#x27;)  AS kantoor_afgeleid,
+           COALESCE(NULLIF(b.agent, N&#x27;&#x27;), NULLIF(v.agent, N&#x27;&#x27;), N&#x27;&#x27;)                  AS agent_afgeleid,
+           CONCAT_WS(N&#x27; &#x27;, NULLIF(b.voorletters, N&#x27;&#x27;), NULLIF(b.voorvoegsels, N&#x27;&#x27;), NULLIF(b.achternaam, N&#x27;&#x27;)) AS naam_prov
+    FROM basis b
+    LEFT JOIN #vol_index v    ON v.bronregel = b.getoonde_vol_regel
+    LEFT JOIN #rel_kantoor rk ON b.rel_sleutel &lt;&gt; N&#x27;&#x27; AND rk.rel_sleutel = b.rel_sleutel
+)
+SELECT
+    CASE WHEN @splits_per = &#x27;agent&#x27; THEN
+             CASE WHEN g.agent_afgeleid = N&#x27;&#x27; THEN N&#x27;Onbekend&#x27;
+                  WHEN ao.agent_oms IS NOT NULL AND ao.agent_oms &lt;&gt; g.agent_afgeleid COLLATE Latin1_General_BIN2
+                       THEN g.agent_afgeleid + N&#x27; – &#x27; + ao.agent_oms
+                  ELSE g.agent_afgeleid END
+         ELSE
+             CASE WHEN g.kantoor_afgeleid = N&#x27;&#x27; THEN N&#x27;Onbekend&#x27;
+                  WHEN g.kantoor_afgeleid NOT LIKE N&#x27;%[^0-9]%&#x27; THEN N&#x27;Kantoor &#x27; + g.kantoor_afgeleid
+                  ELSE g.kantoor_afgeleid END
+    END                                                     AS groep,
+    CASE WHEN g.status = &#x27;nb&#x27; THEN N&#x27;Nee&#x27; ELSE N&#x27;Ja&#x27; END    AS dubbel_lopend,
+    CASE g.status WHEN &#x27;goed&#x27; THEN N&#x27;Goed&#x27; WHEN &#x27;checken&#x27; THEN N&#x27;Checken&#x27; ELSE N&#x27;#N/B&#x27; END AS controle,
+    g.relatienr        AS relatienr_prov,     g.polisnr          AS polisnr_prov,
+    g.ingang           AS ingangsdatum_prov,  g.ingang_tekst     AS ingangsdatum_prov_tekst,
+    COALESCE(NULLIF(g.naam_prov, N&#x27;&#x27;), g.vol_naam, N&#x27;&#x27;) AS naam,
+    g.branche          AS branche_prov,       g.maatschappij     AS maatschappij_prov,
+    g.reden            AS wijzigingsreden_prov,
+    g.vol_relatienr    AS relatienr_vol,      g.vol_polisnr      AS polisnr_vol,
+    g.vol_ingang       AS ingangsdatum_vol,   g.vol_ingang_tekst AS ingangsdatum_vol_tekst,
+    g.vol_maatschappij AS maatschappij_vol,   g.vol_branche      AS branche_vol,
+    g.vol_reden        AS wijzigingsreden_vol,
+    g.treffers,
+    g.postcode, g.woonplaats, g.kenteken,
+    g.agent            AS agent_prov,
+    g.hoofdverval      AS hoofdvervaldatum_prov, g.hoofdverval_tekst AS hoofdvervaldatum_prov_tekst,
+    g.vol_kantoor      AS kantoorcode_vol,    g.vol_medewerker   AS medewerker_vol,
+    g.alle_vol_polisnrs, g.alle_vol_relatienrs,
+    g.regels           AS regels_prov,
+    g.bronregel        AS rij_prov,           g.vol_regel        AS rij_vol,
+    g.status, g.kantoor_afgeleid AS kantoor, g.agent_afgeleid AS agent
+INTO #resultaat
+FROM met_groep g
+LEFT JOIN #agent_oms ao ON ao.agent = g.agent_afgeleid COLLATE Latin1_General_BIN2;
+
+
+-- -------------------------------------------------------------------------
+-- 6. Filters, KPI&#x27;s en tellers
+-- -------------------------------------------------------------------------
+-- 6a. De lijst (zoals tabel en export van het dashboard), met de datumfilters.
+SELECT *
+FROM #resultaat r
+WHERE ((@prov_van IS NULL AND @prov_tm IS NULL)
+       OR (r.ingangsdatum_prov IS NOT NULL
+           AND (@prov_van IS NULL OR r.ingangsdatum_prov &gt;= @prov_van)
+           AND (@prov_tm  IS NULL OR r.ingangsdatum_prov &lt;= @prov_tm)))
+  AND ((@vol_van IS NULL AND @vol_tm IS NULL)
+       OR (r.rij_vol IS NOT NULL AND r.ingangsdatum_vol IS NOT NULL
+           AND (@vol_van IS NULL OR r.ingangsdatum_vol &gt;= @vol_van)
+           AND (@vol_tm  IS NULL OR r.ingangsdatum_vol &lt;= @vol_tm)))
+--AND r.status &lt;&gt; &#x27;nb&#x27;            -- alleen dubbel lopend (standaardweergave van het dashboard)
+ORDER BY r.rij_prov;
+
+-- 6b. KPI&#x27;s per kantoor (of agent) en totaal.
+SELECT CASE WHEN GROUPING(groep) = 1 THEN N&#x27;Totaal&#x27; ELSE groep END AS groep,
+       COUNT(*)                                             AS prov_polissen,
+       SUM(CASE WHEN status &lt;&gt; &#x27;nb&#x27;     THEN 1 ELSE 0 END)  AS dubbel_lopend,
+       SUM(CASE WHEN status = &#x27;goed&#x27;    THEN 1 ELSE 0 END)  AS goed,
+       SUM(CASE WHEN status = &#x27;checken&#x27; THEN 1 ELSE 0 END)  AS checken,
+       SUM(CASE WHEN status = &#x27;nb&#x27;      THEN 1 ELSE 0 END)  AS niet_gevonden,
+       ROUND(100.0 * SUM(CASE WHEN status &lt;&gt; &#x27;nb&#x27; THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1) AS pct_dubbel
+FROM #resultaat r
+WHERE ((@prov_van IS NULL AND @prov_tm IS NULL)
+       OR (r.ingangsdatum_prov IS NOT NULL
+           AND (@prov_van IS NULL OR r.ingangsdatum_prov &gt;= @prov_van)
+           AND (@prov_tm  IS NULL OR r.ingangsdatum_prov &lt;= @prov_tm)))
+  AND ((@vol_van IS NULL AND @vol_tm IS NULL)
+       OR (r.rij_vol IS NOT NULL AND r.ingangsdatum_vol IS NOT NULL
+           AND (@vol_van IS NULL OR r.ingangsdatum_vol &gt;= @vol_van)
+           AND (@vol_tm  IS NULL OR r.ingangsdatum_vol &lt;= @vol_tm)))
+GROUP BY ROLLUP (groep)
+ORDER BY GROUPING(groep), groep;
+
+-- 6c. Tellers (informatieregels in het dashboard).
+SELECT
+    (SELECT COUNT(*) FROM #vol_regels)                                                 AS vol_regels,
+    (SELECT COUNT(*) FROM #vol_regels WHERE oud &lt;&gt; N&#x27;&#x27; AND is_plaatsvervanger = 0)     AS vol_regels_met_oud_polisnr,
+    (SELECT COUNT(*) FROM #vol_regels WHERE oud &lt;&gt; N&#x27;&#x27; AND is_plaatsvervanger = 1)     AS vol_regels_plaatsvervanger,
+    (SELECT COUNT(*) FROM #vol_records)                                                AS vol_records_met_oud_polisnr,
+    (SELECT COUNT(*) FROM #vol_records WHERE geroyeerd = 1)                            AS vol_records_geroyeerd,
+    (SELECT COUNT(*) FROM #prov_regels)                                                AS prov_regels,
+    (SELECT COUNT(*) FROM #prov_regels WHERE polisnr = N&#x27;&#x27;)
+      + (SELECT COALESCE(SUM(n_regels), 0) FROM #prov_records WHERE pol_sleutel = N&#x27;&#x27;) AS prov_regels_zonder_polisnr,
+    (SELECT COUNT(DISTINCT pol_sleutel) FROM #prov_records WHERE pol_sleutel &lt;&gt; N&#x27;&#x27; AND geroyeerd = 1) AS prov_polissen_geroyeerd,
+    (SELECT COUNT(*) FROM #resultaat)                                                  AS prov_polissen;
+</code></pre></div>
+</main>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const text = b.parentElement.querySelector('pre').textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Gekopieerd'; }
+      catch (e) {
+        const r = document.createRange(); r.selectNodeContents(b.parentElement.querySelector('pre'));
+        const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Geselecteerd: Ctrl+C';
+      }
+      setTimeout(() => { b.textContent = b.closest('.big') ? 'Kopieer alles' : 'Kopieer'; }, 2500);
+    });
+  }
+}
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>
+{
+  const t = document.documentElement.dataset.theme;
+  const dark = t ? t === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  if (window.mermaid) {
+    mermaid.initialize({ startOnLoad: false, theme: dark ? 'dark' : 'neutral', securityLevel: 'strict', flowchart: { useMaxWidth: false } });
+    mermaid.run({ querySelector: '.mermaid' }).catch(() => {});
+  }
+}
+</script>
+</body>
+</html>
