@@ -146,6 +146,8 @@ Eén regel per provinciale polis. Kolomkoppen met een paarse streep bovenaan hor
   - **Eén tabblad per kantoor.**
 - **Kopieer tabel:** kopieert alle getoonde regels (alle pagina's, huidige filters en kantoor). Plak ze direct in Excel.
 
+> Voor de nieuwe omgeving is het voorstel om te exporteren naar **CSV en PDF**, zoals bij de andere dashboards. Zie hoofdstuk 8.
+
 ---
 
 ## 4. Wat er achter de schermen gebeurt
@@ -223,7 +225,62 @@ In je browser worden onthouden:
 
 ---
 
-## 8. Begrippen
+## 8. Voorstel: export als CSV en PDF
+
+**Vraag:** is CSV en PDF genoeg, of is Excel met een tabblad per kantoor nodig?
+**Voorstel:** CSV en PDF, zoals bij de andere dashboards.
+
+**Advies: CSV en PDF is genoeg.** Het tabblad per kantoor is gemak, geen extra informatie: elke polis heeft al een kolom *Kantoor*. Je kunt dus in de CSV op kantoor filteren, of per kantoor exporteren door eerst op dat kantoor te filteren. Het moet dan wel aan de voorwaarden hieronder voldoen.
+
+### 8.1 Wat de huidige Excel geeft, en hoe CSV + PDF dat afdekt
+
+| Huidige Excel ("Excel per kantoor") | Met CSV + PDF |
+|---|---|
+| Tabblad **Samenvatting**: bestanden, instellingen, aantallen per kantoor + totaal | **PDF**, eerste pagina: dezelfde aantallen per kantoor + totaal, met de gebruikte bestanden, instellingen en filters |
+| Tabblad **Alle kantoren**: alle polissen, alle kolommen | **CSV**: één regel per polis, dezelfde kolommen, inclusief *Kantoor* |
+| **Eén tabblad per kantoor** | CSV of PDF van één kantoor door eerst op dat kantoor te filteren; in de PDF begint elk kantoor op een nieuwe pagina |
+| Echte datums en getallen, filterknoppen per kolom | CSV openen in Excel en zelf filteren (let op voorloopnullen, 8.2) |
+
+Excel met een tabblad per kantoor is alleen nodig als kantoren hun lijst echt als één bestand met tabbladen moeten krijgen. Of als gebruikers de CSV niet zelf in Excel willen openen en filteren.
+
+### 8.2 Voorwaarden voor de CSV
+
+1. **Volgt de filters op het scherm:** ingangsdatums, *Toon*, zoeken en het gekozen kantoor. Zo kun je per kantoor exporteren.
+2. **Alle kolommen van de huidige export, met dezelfde namen en in dezelfde volgorde:**
+   - Kantoor (of Agent), Dubbel lopend, Controle;
+   - Relatienr PROV, Polisnr PROV, Ingangsdatum PROV, Naam, Branche PROV, Maatschappij PROV, Wijzigingsreden PROV;
+   - Relatienr volmacht (X.ZOEKEN), Polisnr volmacht, Ingangsdatum volmacht, Maatschappij volmacht, Branche volmacht, Wijzigingsreden volmacht, Treffers;
+   - Postcode, Woonplaats, Kenteken, Agent PROV, Hoofdvervaldatum PROV;
+   - Kantoorcode volmacht, Medewerker volmacht, Alle volmacht polisnrs, Alle volmacht relatienrs;
+   - Regels in PROV, Rij PROV, Rij volmacht.
+
+   Wat elke kolom betekent: [`README.md`](README.md), paragraaf 8.1.
+3. **Formaat voor een Nederlandse Excel:** puntkomma als scheidingsteken, UTF-8 **met BOM** (anders worden é en ë verminkt), datums als `dd-mm-jjjj`. Velden met een puntkomma of aanhalingsteken staan tussen aanhalingstekens. Dat geldt bijvoorbeeld voor "Alle volmacht polisnrs", waar de nummers met komma's gescheiden zijn.
+4. **Voorloopnullen blijven bewaard.** Excel haalt bij dubbelklikken op een CSV voorloopnullen weg (`0001004` wordt `1004`) en zet lange nummers in wetenschappelijke notatie. Polis- en relatienummers moeten dus als tekst binnenkomen. Kies één aanpak, dezelfde als bij de andere dashboards:
+   - openen via *Gegevens > Uit tekst/CSV* en die kolommen op *Tekst* zetten; of
+   - de nummers in de CSV schrijven als `="0001004"`. Dat werkt in Excel direct, maar is minder netjes voor andere programma's.
+5. **Bestandsnaam met datum en eventueel kantoor**, bijvoorbeeld `dubbel-lopend_2026-12-31_kantoor-5.csv`.
+
+### 8.3 Voorwaarden voor de PDF
+
+De PDF is het **overzicht om te delen**; de volledige gegevens staan in de CSV.
+
+1. **Eerste pagina:** de aantallen per kantoor (PROV-polissen, Dubbel lopend, Goed, Checken, Niet gevonden, % dubbel) met totaal, plus de bestanden, de instellingen (slim vergelijken, geroyeerd overslaan, welke redenen als geroyeerd tellen) en de filters.
+2. **Daarna per kantoor (nieuwe pagina):** de **dubbel lopende** polissen (Goed en Checken), met een beperkte set kolommen, want alle 29 passen niet op A4:
+   - Controle;
+   - Relatienr PROV, Polisnr PROV, Naam;
+   - Polisnr volmacht, Relatienr volmacht, Ingangsdatum volmacht, Wijzigingsreden volmacht;
+   - Treffers.
+
+   Liggend A4, kolomkoppen herhaald op elke pagina.
+3. **Volgt dezelfde filters als de CSV.** Staat *Toon* op "Alle PROV-polissen", dan wordt de lijst lang. Overweeg daarom in de PDF altijd alleen Goed + Checken te tonen, en #N/B alleen als aantal.
+
+### 8.4 Wat er verandert ten opzichte van nu
+
+- **Huidig dashboard:** het bestand `dubbel-lopend-check.html` exporteert nu nog naar Excel ("Excel per kantoor"). Het voorstel geldt voor de nieuwe omgeving. Het huidige dashboard kan worden omgebouwd naar CSV + PDF als dat gewenst is.
+- **De berekening verandert niet.** Alleen de vorm van de export verschilt.
+
+## 9. Begrippen
 
 | Begrip | Betekenis |
 |---|---|

@@ -422,6 +422,8 @@ De knoppen per kantoor tonen het aantal dubbel lopend per groep, na de datumfilt
 - **Volgorde:** de volgorde van de PROCO-selectie, of de gekozen sortering.
 - **Tabbladnamen:** maximaal 31 tekens; `[]:*?/\` worden `-`.
 
+> **Nieuwe omgeving:** het voorstel is om in plaats van deze Excel te exporteren naar **CSV en PDF**, zoals bij de andere dashboards. De voorwaarden (kolommen, formaat, voorloopnullen, indeling van de PDF) staan in [`WERKING-DASHBOARD.md`](WERKING-DASHBOARD.md), hoofdstuk 8.
+
 ---
 
 ## 11. Datums lezen
